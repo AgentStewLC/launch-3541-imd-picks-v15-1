@@ -449,6 +449,8 @@ export async function downloadReportPdf(doc: ReportDoc, o: { fileName: string; r
     pg.text([c.missing > 0 ? tr("{n} of {m} selections have no verified price, so the combined total is incomplete.", { n: c.missing, m: legs.length }) : "", c.crossBook ? tr("Cross-book product: theoretical, not an executable offer.") : "", j && j.independent !== null ? tr("If the events were independent (an assumption, not a forecast): {p}.", { p: pct(j.independent, 1) }) : "", tr("Probabilities are uncalibrated estimates unless the report cites a settled track record.")].filter(Boolean).join(" "), { size: 16, color: MUTED });
   }
   // V18: best bets ranked strongest first, HIGH PROBABILITY / BEST VALUE / NO BET, with the warnings (same rules as the page).
+  // V23.1: the page's reading notes travel with the export: blocking problems, then optional-field warnings.
+  reportNotes(pg, doc);
   warnings(pg, pk);
   doc.events.forEach((e, i) => { if (i === 0) pg.y += 10; eventBlock(pg, e, e.league ?? o.leagues[i], e.start ?? o.starts[i], doc.uncalibrated, doc.gaps, doc.sources, picksOf(e), doc.cutoff, o.preliminary, o.fullPdf !== false); });
   // V19.1: the report-wide research method and closing analysis, the same text as the web panel (methodText).
@@ -689,6 +691,18 @@ function drawReasons(pg: Pager, ev: EventPicks, color: string) {
     pg.y += 8;
   }
   pg.y += 6;
+}
+/** V23.1: the same reading notes as the web report header, never hidden: what could not be read, then what was optional. */
+function reportNotes(pg: Pager, doc: ReportDoc) {
+  const probs = doc.problems ?? [], warns = doc.warnings ?? [];
+  if (probs.length) {
+    pg.need(120); pg.heading(`${tr("The report could not be read completely:")} ${probs.length}`, NEG); pg.bullets(probs, NEG, true);
+    pg.text(tr("Nothing missing is filled in. The original research stays available below, and recovery is free."), { size: 16, color: MUTED, gap: 14 });
+  }
+  if (warns.length) {
+    pg.need(120); pg.heading(`${tr("Optional data missing or recalculated:")} ${warns.length}`, AMBER); pg.bullets(warns, AMBER, true);
+    pg.text(tr("Each prediction is still shown. Missing parts read \"not stated\", and a price without a named bookmaker and time is not shown."), { size: 16, color: MUTED, gap: 14 });
+  }
 }
 /** V19: the ranking rule and the warnings, after the cover overview (same words as the web report). */
 function warnings(pg: Pager, s: PicksSummary) {

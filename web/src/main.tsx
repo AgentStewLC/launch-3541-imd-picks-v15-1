@@ -184,6 +184,17 @@ function App() {
   // V16.7.1: the control that opened checkout (the dock's button, a panel button) stays mounted while the sheet is open
   // and gets focus back when it closes, after the nested wallet chooser has returned focus to its own opener.
   const opener = useRef<HTMLElement | null>(null);
+  // V23.1: completed report routes carry no shopping controls (no dock, no Picks counter); new selections keep them.
+  const onReport = page === "#/research";
+  // V23.1: the phone section strip scrolls; after each route change the current tab is brought fully into view.
+  const mnav = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    const strip = mnav.current, cur = strip?.querySelector<HTMLElement>("a[aria-current=page]");
+    if (!strip || !cur || strip.scrollWidth <= strip.clientWidth) return;
+    const left = cur.offsetLeft - strip.offsetLeft, right = left + cur.offsetWidth, pad = 32;
+    if (left < strip.scrollLeft) strip.scrollLeft = Math.max(0, left - pad);
+    else if (right > strip.scrollLeft + strip.clientWidth) strip.scrollLeft = right - strip.clientWidth + pad;
+  }, [page, lang]);
   const checkout = () => { opener.current = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null; setPay(true); };
   useEffect(() => {
     if (pay || !opener.current) return;
@@ -206,10 +217,10 @@ function App() {
             {LANGS.map((l) => <option key={l.id} value={l.id} lang={l.id}>{l.short} · {l.label}</option>)}
           </select>
         </label>
-        <a className="btn ghost slip-btn" href="#/picks" aria-label={`${t("My Picks")}, ${slip.length} / 14`}>{t("Picks")} <span className="pill-n num">{slip.length}</span></a>
+        {!onReport && <a className="btn ghost slip-btn" href="#/picks" aria-label={`${t("My Picks")}, ${slip.length} / 14`}>{t("Picks")} <span className="pill-n num">{slip.length}</span></a>}
         <AccountControl />
       </header>
-      <nav aria-label={t("Sections")} className="mnav">{NAV.map((n) => <a key={n.hash} href={n.hash} aria-current={page === n.hash || (n.hash === "#/mine" && page === "#/research") ? "page" : undefined}>{t(n.label)}</a>)}</nav>
+      <nav aria-label={t("Sections")} className="mnav" ref={mnav}>{NAV.map((n) => <a key={n.hash} href={n.hash} aria-current={page === n.hash || (n.hash === "#/mine" && page === "#/research") ? "page" : undefined}>{t(n.label)}</a>)}</nav>
       <main id="main" className="wrap" tabIndex={-1}>
         {page === "#/" && <Home onCheckout={checkout} />}
         {page === "#/sports" && (<><h1 className="page-h">{t("Sports")}</h1><div className="layout"><GamesList /><aside className="aside" aria-label={t("Selection panel")}><Slip onCheckout={checkout} /></aside></div></>)}
@@ -221,7 +232,7 @@ function App() {
         {page === "#/admin" && <Admin />}
         {page === "#/how" && <How />}
       </main>
-      {slip.length > 0 && (
+      {slip.length > 0 && !onReport && (
         <div className="dock" role="region" aria-label={t("Selection")} hidden={pay}>
           {page === "#/picks" ? <button className="dock-l linkish plain" onClick={() => document.getElementById("picks-panel")?.scrollIntoView({ behavior: "smooth", block: "start" })}>{t("{n} selected · save", { n: slip.length })}</button>
             : <a href="#/picks" className="dock-l">{t("{n} selected · review", { n: slip.length })}</a>}

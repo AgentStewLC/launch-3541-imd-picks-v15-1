@@ -785,7 +785,7 @@ function fromV3(b: Bundle, mdDoc: ReportDoc, opts: { deliveredAtMs?: number; kno
     const errs = checks[i];
     if (errs[0] === "duplicate") { problems.push(`${label}: the structured report lists event ${String(r?.event?.id)} more than once; only the first is shown.`); return null; }
     const soft = softSummary(softErrors(all[i]));
-    if (!errs.length && soft.length) warnings.push(`Event ${i + 1} (${label}): optional data missing or recalculated: ${soft.slice(0, 6).join("; ")}${soft.length > 6 ? "; …" : ""}. The prediction is shown; missing parts read "not stated" and values are recalculated from the delivered odds.`);
+    if (!errs.length && soft.length) warnings.push(`Event ${i + 1} (${label}): optional data missing or recalculated: ${soft.slice(0, 6).join("; ")}${soft.length > 6 ? "; …" : ""}. The prediction is shown; missing parts read "not stated", a price without a valid decimal, named bookmaker and time is not shown, and EV is recalculated only from verified odds.`);
     if (errs.length) {
       problems.push(`Event ${i + 1} (${label}): the structured report failed validation (${errs.slice(0, 3).join("; ")}${errs.length > 3 ? "; …" : ""}). Its numbers are not shown; the original research stays available.`);
       return { ...base, n: i + 1, label: base.label || label, eventId: base.eventId, primary: md ? base.primary : undefined, prices: md ? base.prices : [] };
@@ -839,8 +839,10 @@ function fromV3(b: Bundle, mdDoc: ReportDoc, opts: { deliveredAtMs?: number; kno
       // declared forecasts names the same market, line, period and selection with a timestamped quote; JSON values stay.
       const mdHits = pr ? [] : (md?.canon?.picks ?? []).filter((q) => q.decimal !== undefined && isStamp(q.at) && norm(q.market) === norm(cm.label) && norm(q.selection) === norm(cx.label) && q.line === lineOf(cm.line) && (!q.period || !spec(cm).period || norm(q.period) === norm(spec(cm).period!)));
       const rec = mdHits.length === 1 ? mdHits[0] : undefined;
-      const evS = typeof cx.ev === "number" && Number.isFinite(cx.ev) ? cx.ev : undefined;
-      const be = typeof cx.breakEven === "number" && Number.isFinite(cx.breakEven) ? cx.breakEven : undefined;
+      // V23.1: a stated EV or break-even belongs to the JSON price it was computed from; when that price is refused
+      // (decimal not above 1, no named book, no valid time) neither is reused, and EV comes only from a verified quote.
+      const evS = pr && typeof cx.ev === "number" && Number.isFinite(cx.ev) ? cx.ev : undefined;
+      const be = pr && typeof cx.breakEven === "number" && Number.isFinite(cx.breakEven) ? cx.breakEven : undefined;
       const dec = pr?.decimal ?? rec?.decimal;
       const ev = dec === undefined ? undefined : evS ?? (pr ? undefined : rec?.ev) ?? outcomeEv(cm, cx, dec);
       return { rank, key: `${cm.id}/${cx.id}`, kind: str(cm.kind), market: cm.label, selection: cx.label, line: lineOf(cm.line), ...(({ unit, period, rule }) => ({ unit, period, rule }))(spec(cm)),

@@ -367,6 +367,8 @@ export function ReportDashboard({ doc, sent = [], reportLang = "en", title, repo
             partial paid report also opens on BEST PICK #1. Each missing event keeps its own Analysis unavailable row. */}
         {partial && <details className="note warn rproblems rmissing" role="status"><summary className="strong">{t("Analysis delivered for {d} of {p} purchased events.", { d: doc.delivered!, p: doc.purchased! })}</summary><p className="fine">{t("Still missing:")}</p><ul>{ev.filter((e) => e.missing).map((e) => <li key={e.n}>{e.label}</li>)}</ul></details>}
         {!!problems.length && <details className="note err rproblems" role="note"><summary className="strong">{t("The report could not be read completely:")} <span className="num">{problems.length}</span></summary><ul>{problems.map((p, i) => <li key={i}>{p}</li>)}</ul><p className="fine">{t("Nothing missing is filled in. The original research stays available below, and recovery is free.")}</p></details>}
+        {/* V23.1: optional-field notes (missing interval, refused price, recalculated EV) stay visible, one line per event. */}
+        {!!doc.warnings?.length && <details className="note warn rproblems rwarnings" role="note"><summary className="strong">{t("Optional data missing or recalculated:")} <span className="num">{doc.warnings.length}</span></summary><ul>{doc.warnings.map((p, i) => <li key={i}>{p}</li>)}</ul><p className="fine">{t("Each prediction is still shown. Missing parts read \"not stated\", and a price without a named bookmaker and time is not shown.")}</p></details>}
       </header>
       <PicksBoard s={pk} onGo={go} swarm={doc.swarm} onFilter={setVisible} />
       <div className="row-actions wrap-row no-print rutil">
