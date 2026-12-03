@@ -1,0 +1,389 @@
+{
+ "320": {
+  "events": 4,
+  "perEvent": [
+   {
+    "title": "San Jose Sharks vs New York Rangers",
+    "flag": "BEST PICK #1",
+    "alts": 2,
+    "diff": 2,
+    "altRisk": 2,
+    "reasons": 5,
+    "reasonTitles": [
+     "Recent form and key statistics",
+     "Head-to-head and matchup",
+     "Strengths, weaknesses and tactics",
+     "Injuries, lineups and conditions",
+     "Value, likelihood and risk"
+    ],
+    "stated": 5,
+    "legend": true
+   },
+   {
+    "title": "New Jersey Devils vs Ottawa Senators",
+    "flag": "BEST PICK #1",
+    "alts": 2,
+    "diff": 2,
+    "altRisk": 2,
+    "reasons": 5,
+    "reasonTitles": [
+     "Recent form and key statistics",
+     "Head-to-head and matchup",
+     "Strengths, weaknesses and tactics",
+     "Injuries, lineups and conditions",
+     "Value, likelihood and risk"
+    ],
+    "stated": 5,
+    "legend": true
+   },
+   {
+    "title": "Colorado Avalanche vs Detroit Red Wings",
+    "flag": "BEST PICK #1",
+    "alts": 2,
+    "diff": 2,
+    "altRisk": 2,
+    "reasons": 5,
+    "reasonTitles": [
+     "Recent form and key statistics",
+     "Head-to-head and matchup",
+     "Strengths, weaknesses and tactics",
+     "Injuries, lineups and conditions",
+     "Value, likelihood and risk"
+    ],
+    "stated": 5,
+    "legend": true
+   },
+   {
+    "title": "Florida Panthers vs Toronto Maple Leafs",
+    "flag": "BEST PICK #1",
+    "alts": 2,
+    "diff": 2,
+    "altRisk": 2,
+    "reasons": 5,
+    "reasonTitles": [
+     "Recent form and key statistics",
+     "Head-to-head and matchup",
+     "Strengths, weaknesses and tactics",
+     "Injuries, lineups and conditions",
+     "Value, likelihood and risk"
+    ],
+    "stated": 5,
+    "legend": true
+   }
+  ],
+  "overflow": 0,
+  "flagTop": 1781,
+  "h": 844,
+  "wide": [],
+  "errs": [
+   "Failed to load resource: net::ERR_INTERNET_DISCONNECTED",
+   "Failed to load resource: net::ERR_INTERNET_DISCONNECTED",
+   "Failed to load resource: net::ERR_INTERNET_DISCONNECTED",
+   "Failed to load resource: net::ERR_INTERNET_DISCONNECTED",
+   "Failed to load resource: net::ERR_INTERNET_DISCONNECTED",
+   "Failed to load resource: net::ERR_INTERNET_DISCONNECTED",
+   "Failed to load resource: net::ERR_INTERNET_DISCONNECTED",
+   "Failed to load resource: net::ERR_INTERNET_DISCONNECTED",
+   "Failed to load resource: net::ERR_INTERNET_DISCONNECTED",
+   "Failed to load resource: net::ERR_INTERNET_DISCONNECTED",
+   "Failed to load resource: net::ERR_INTERNET_DISCONNECTED",
+   "Failed to load resource: net::ERR_INTERNET_DISCONNECTED",
+   "Failed to load resource: net::ERR_INTERNET_DISCONNECTED",
+   "Failed to load resource: net::ERR_INTERNET_DISCONNECTED",
+   "Failed to load resource: net::ERR_INTERNET_DISCONNECTED",
+   "Failed to load resource: net::ERR_INTERNET_DISCONNECTED",
+   "Failed to load resource: net::ERR_INTERNET_DISCONNECTED",
+   "Failed to load resource: net::ERR_INTERNET_DISCONNECTED",
+   "Failed to load resource: net::ERR_INTERNET_DISCONNECTED",
+   "Failed to load resource: net::ERR_INTERNET_DISCONNECTED",
+   "Failed to load resource: net::ERR_INTERNET_DISCONNECTED",
+   "Failed to load resource: net::ERR_INTERNET_DISCONNECTED",
+   "Failed to load resource: net::ERR_INTERNET_DISCONNECTED"
+  ],
+  "bad": [
+   "https://ethereum-rpc.publicnode.com/",
+   "https://gateway.tenderly.co/public/mainnet",
+   "https://rpc.mevblocker.io/",
+   "https://eth.llamarpc.com/",
+   "https://cloudflare-eth.com/",
+   "https://ethereum-rpc.publicnode.com/",
+   "https://gateway.tenderly.co/public/mainnet",
+   "https://rpc.mevblocker.io/",
+   "https://eth.llamarpc.com/",
+   "https://cloudflare-eth.com/",
+   "https://ethereum-rpc.publicnode.com/",
+   "https://gateway.tenderly.co/public/mainnet",
+   "https://rpc.mevblocker.io/",
+   "https://eth.llamarpc.com/",
+   "https://cloudflare-eth.com/",
+   "https://ethereum-rpc.publicnode.com/",
+   "https://gateway.tenderly.co/public/mainnet",
+   "https://rpc.mevblocker.io/",
+   "https://eth.llamarpc.com/",
+   "https://cloudflare-eth.com/"
+  ],
+  "badExternal": 23
+ },
+ "390": {
+  "events": 4,
+  "perEvent": [
+   {
+    "title": "San Jose Sharks vs New York Rangers",
+    "flag": "BEST PICK #1",
+    "alts": 2,
+    "diff": 2,
+    "altRisk": 2,
+    "reasons": 5,
+    "reasonTitles": [
+     "Recent form and key statistics",
+     "Head-to-head and matchup",
+     "Strengths, weaknesses and tactics",
+     "Injuries, lineups and conditions",
+     "Value, likelihood and risk"
+    ],
+    "stated": 5,
+    "legend": true
+   },
+   {
+    "title": "New Jersey Devils vs Ottawa Senators",
+    "flag": "BEST PICK #1",
+    "alts": 2,
+    "diff": 2,
+    "altRisk": 2,
+    "reasons": 5,
+    "reasonTitles": [
+     "Recent form and key statistics",
+     "Head-to-head and matchup",
+     "Strengths, weaknesses and tactics",
+     "Injuries, lineups and conditions",
+     "Value, likelihood and risk"
+    ],
+    "stated": 5,
+    "legend": true
+   },
+   {
+    "title": "Colorado Avalanche vs Detroit Red Wings",
+    "flag": "BEST PICK #1",
+    "alts": 2,
+    "diff": 2,
+    "altRisk": 2,
+    "reasons": 5,
+    "reasonTitles": [
+     "Recent form and key statistics",
+     "Head-to-head and matchup",
+     "Strengths, weaknesses and tactics",
+     "Injuries, lineups and conditions",
+     "Value, likelihood and risk"
+    ],
+    "stated": 5,
+    "legend": true
+   },
+   {
+    "title": "Florida Panthers vs Toronto Maple Leafs",
+    "flag": "BEST PICK #1",
+    "alts": 2,
+    "diff": 2,
+    "altRisk": 2,
+    "reasons": 5,
+    "reasonTitles": [
+     "Recent form and key statistics",
+     "Head-to-head and matchup",
+     "Strengths, weaknesses and tactics",
+     "Injuries, lineups and conditions",
+     "Value, likelihood and risk"
+    ],
+    "stated": 5,
+    "legend": true
+   }
+  ],
+  "overflow": 0,
+  "flagTop": 1374,
+  "h": 844,
+  "wide": [],
+  "pdf": {
+   "name": "IMD-PICKS-recovered-2ca87b37.pdf",
+   "bytes": 3314185,
+   "pages": 12,
+   "head": "%PDF-1.4"
+  },
+  "errs": [
+   "Failed to load resource: net::ERR_INTERNET_DISCONNECTED",
+   "Failed to load resource: net::ERR_INTERNET_DISCONNECTED",
+   "Failed to load resource: net::ERR_INTERNET_DISCONNECTED",
+   "Failed to load resource: net::ERR_INTERNET_DISCONNECTED",
+   "Failed to load resource: net::ERR_INTERNET_DISCONNECTED",
+   "Failed to load resource: net::ERR_INTERNET_DISCONNECTED",
+   "Failed to load resource: net::ERR_INTERNET_DISCONNECTED",
+   "Failed to load resource: net::ERR_INTERNET_DISCONNECTED",
+   "Failed to load resource: net::ERR_INTERNET_DISCONNECTED",
+   "Failed to load resource: net::ERR_INTERNET_DISCONNECTED",
+   "Failed to load resource: net::ERR_INTERNET_DISCONNECTED",
+   "Failed to load resource: net::ERR_INTERNET_DISCONNECTED",
+   "Failed to load resource: net::ERR_INTERNET_DISCONNECTED",
+   "Failed to load resource: net::ERR_INTERNET_DISCONNECTED",
+   "Failed to load resource: net::ERR_INTERNET_DISCONNECTED",
+   "Failed to load resource: net::ERR_INTERNET_DISCONNECTED",
+   "Failed to load resource: net::ERR_INTERNET_DISCONNECTED",
+   "Failed to load resource: net::ERR_INTERNET_DISCONNECTED",
+   "Failed to load resource: net::ERR_INTERNET_DISCONNECTED",
+   "Failed to load resource: net::ERR_INTERNET_DISCONNECTED",
+   "Failed to load resource: net::ERR_INTERNET_DISCONNECTED",
+   "Failed to load resource: net::ERR_INTERNET_DISCONNECTED",
+   "Failed to load resource: net::ERR_INTERNET_DISCONNECTED"
+  ],
+  "bad": [
+   "https://ethereum-rpc.publicnode.com/",
+   "https://gateway.tenderly.co/public/mainnet",
+   "https://rpc.mevblocker.io/",
+   "https://eth.llamarpc.com/",
+   "https://cloudflare-eth.com/",
+   "https://ethereum-rpc.publicnode.com/",
+   "https://gateway.tenderly.co/public/mainnet",
+   "https://rpc.mevblocker.io/",
+   "https://eth.llamarpc.com/",
+   "https://cloudflare-eth.com/",
+   "https://ethereum-rpc.publicnode.com/",
+   "https://gateway.tenderly.co/public/mainnet",
+   "https://rpc.mevblocker.io/",
+   "https://eth.llamarpc.com/",
+   "https://cloudflare-eth.com/",
+   "https://ethereum-rpc.publicnode.com/",
+   "https://gateway.tenderly.co/public/mainnet",
+   "https://rpc.mevblocker.io/",
+   "https://eth.llamarpc.com/",
+   "https://cloudflare-eth.com/"
+  ],
+  "badExternal": 23
+ },
+ "1440": {
+  "events": 4,
+  "perEvent": [
+   {
+    "title": "San Jose Sharks vs New York Rangers",
+    "flag": "BEST PICK #1",
+    "alts": 2,
+    "diff": 2,
+    "altRisk": 2,
+    "reasons": 5,
+    "reasonTitles": [
+     "Recent form and key statistics",
+     "Head-to-head and matchup",
+     "Strengths, weaknesses and tactics",
+     "Injuries, lineups and conditions",
+     "Value, likelihood and risk"
+    ],
+    "stated": 5,
+    "legend": true
+   },
+   {
+    "title": "New Jersey Devils vs Ottawa Senators",
+    "flag": "BEST PICK #1",
+    "alts": 2,
+    "diff": 2,
+    "altRisk": 2,
+    "reasons": 5,
+    "reasonTitles": [
+     "Recent form and key statistics",
+     "Head-to-head and matchup",
+     "Strengths, weaknesses and tactics",
+     "Injuries, lineups and conditions",
+     "Value, likelihood and risk"
+    ],
+    "stated": 5,
+    "legend": true
+   },
+   {
+    "title": "Colorado Avalanche vs Detroit Red Wings",
+    "flag": "BEST PICK #1",
+    "alts": 2,
+    "diff": 2,
+    "altRisk": 2,
+    "reasons": 5,
+    "reasonTitles": [
+     "Recent form and key statistics",
+     "Head-to-head and matchup",
+     "Strengths, weaknesses and tactics",
+     "Injuries, lineups and conditions",
+     "Value, likelihood and risk"
+    ],
+    "stated": 5,
+    "legend": true
+   },
+   {
+    "title": "Florida Panthers vs Toronto Maple Leafs",
+    "flag": "BEST PICK #1",
+    "alts": 2,
+    "diff": 2,
+    "altRisk": 2,
+    "reasons": 5,
+    "reasonTitles": [
+     "Recent form and key statistics",
+     "Head-to-head and matchup",
+     "Strengths, weaknesses and tactics",
+     "Injuries, lineups and conditions",
+     "Value, likelihood and risk"
+    ],
+    "stated": 5,
+    "legend": true
+   }
+  ],
+  "overflow": 0,
+  "flagTop": 801,
+  "h": 900,
+  "wide": [],
+  "pdf": {
+   "name": "IMD-PICKS-recovered-2ca87b37.pdf",
+   "bytes": 3314185,
+   "pages": 12,
+   "head": "%PDF-1.4"
+  },
+  "errs": [
+   "Failed to load resource: net::ERR_INTERNET_DISCONNECTED",
+   "Failed to load resource: net::ERR_INTERNET_DISCONNECTED",
+   "Failed to load resource: net::ERR_INTERNET_DISCONNECTED",
+   "Failed to load resource: net::ERR_INTERNET_DISCONNECTED",
+   "Failed to load resource: net::ERR_INTERNET_DISCONNECTED",
+   "Failed to load resource: net::ERR_INTERNET_DISCONNECTED",
+   "Failed to load resource: net::ERR_INTERNET_DISCONNECTED",
+   "Failed to load resource: net::ERR_INTERNET_DISCONNECTED",
+   "Failed to load resource: net::ERR_INTERNET_DISCONNECTED",
+   "Failed to load resource: net::ERR_INTERNET_DISCONNECTED",
+   "Failed to load resource: net::ERR_INTERNET_DISCONNECTED",
+   "Failed to load resource: net::ERR_INTERNET_DISCONNECTED",
+   "Failed to load resource: net::ERR_INTERNET_DISCONNECTED",
+   "Failed to load resource: net::ERR_INTERNET_DISCONNECTED",
+   "Failed to load resource: net::ERR_INTERNET_DISCONNECTED",
+   "Failed to load resource: net::ERR_INTERNET_DISCONNECTED",
+   "Failed to load resource: net::ERR_INTERNET_DISCONNECTED",
+   "Failed to load resource: net::ERR_INTERNET_DISCONNECTED",
+   "Failed to load resource: net::ERR_INTERNET_DISCONNECTED",
+   "Failed to load resource: net::ERR_INTERNET_DISCONNECTED",
+   "Failed to load resource: net::ERR_INTERNET_DISCONNECTED",
+   "Failed to load resource: net::ERR_INTERNET_DISCONNECTED",
+   "Failed to load resource: net::ERR_INTERNET_DISCONNECTED"
+  ],
+  "bad": [
+   "https://ethereum-rpc.publicnode.com/",
+   "https://gateway.tenderly.co/public/mainnet",
+   "https://rpc.mevblocker.io/",
+   "https://eth.llamarpc.com/",
+   "https://cloudflare-eth.com/",
+   "https://ethereum-rpc.publicnode.com/",
+   "https://gateway.tenderly.co/public/mainnet",
+   "https://rpc.mevblocker.io/",
+   "https://eth.llamarpc.com/",
+   "https://cloudflare-eth.com/",
+   "https://ethereum-rpc.publicnode.com/",
+   "https://gateway.tenderly.co/public/mainnet",
+   "https://rpc.mevblocker.io/",
+   "https://eth.llamarpc.com/",
+   "https://cloudflare-eth.com/",
+   "https://ethereum-rpc.publicnode.com/",
+   "https://gateway.tenderly.co/public/mainnet",
+   "https://rpc.mevblocker.io/",
+   "https://eth.llamarpc.com/",
+   "https://cloudflare-eth.com/"
+  ],
+  "badExternal": 23
+ }
+}

@@ -982,7 +982,9 @@ function buildDoc0(md: string | undefined, games: ReportGame[] = [], opts: { v3?
 /** American odds from a decimal price (a conversion of the stated price, not a new quote). */
 export const american = (d?: number) => (d === undefined || d <= 1 ? undefined : d >= 2 ? `+${Math.round((d - 1) * 100)}` : `${Math.round(-100 / (d - 1))}`);
 /** A decimal price at the precision it was delivered (1.336 stays 1.336), with at least two places. */
-export const decText = (d?: number) => (d === undefined ? undefined : (String(d).split(".")[1] ?? "").length >= 2 ? String(d) : d.toFixed(2));
+/** V22: display only. A recorded decimal keeps up to three decimals as written ("1.336", "2.15", "2.50"); a computed
+ * long tail (1.7407407407407407 from American -135) is shown as "1.741". The stored figure is never changed. */
+export const decText = (d?: number) => { if (d === undefined) return undefined; const k = (String(d).split(".")[1] ?? "").length; if (k <= 3) return k >= 2 ? String(d) : d.toFixed(2); const r = d.toFixed(3).replace(/0+$/, ""); return (r.split(".")[1] ?? "").length >= 2 ? r : d.toFixed(2); };
 /** Market and selection compared as written: case, accents, spacing and punctuation aside ("Puck line" = "puck-line"). */
 const mkey = (s: string) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^\p{L}\p{N}.+-]+/gu, "");
 /** Lines match only when both are stated and equal, or both absent; a missing line never matches a stated one. */

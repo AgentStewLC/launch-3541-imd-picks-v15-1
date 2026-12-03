@@ -1,0 +1,27 @@
+✖ 0818273: the PDF carries the follow-up answer, the separate winner forecast and the sport
+✖ 0c01b0: the recovered page opens with a short title and status; phone filters use short labels
+✖ 31c575: markets are counted by exact identity (two Totals with distinct ids are two markets)
+✖ 6ac9: checkout submits two specialist stages and a reviewer stage for 1 and 14 events, within limits
+✖ a740: draw no bet EV sums settlement returns; missing settlement withholds the bet
+✖ brief 7.3.0 (V19) asks for BEST PICK #1 across all markets, tiers, EV and honest agent reporting, within limits
+✖ c97...: a partial delivery is a delivery status in both formats, never NO BET
+✖ cd6c08: the Markdown Why survives the structured projection; a structured outcome why wins; nested reasons reach the recovered Under 6.5
+✖ db1bdad: a recorded quote outside the price window is shown as a labelled historical snapshot, never valued or ranked as value
+✖ ea2a (V19): a negative-value outcome is still BEST PICK #1, with the negative value stated, never NO BET
+✖ F 16f4a96a: a legacy NO BET verdict is shown as Forecast only with its reason, online and in the PDF
+✖ F 6b6c35b9: PDF analysis headings are drawn in INK; the sport colour is a marker
+✖ F 73ddc0d9: a legacy Tier note shows Forecast only online and in the PDF, with the Swarm's reason
+✖ F 8b905183: BTTS Yes never takes the Swarm's counter-evidence for BTTS No; the evidence stays in the event analysis
+✖ F 9073befd: the confidence chips count the events the filter controls; the empty state says 'other'
+✖ F 9e6b7ecd: the primary forecast uses the newest quote of each bookmaker, the same price as BEST PICK #1, online, in the PDF and the combination
+✖ F a9fd27b9: V21/V21.1 report, filter, delivery and PDF strings have entries in all ten languages
+✖ failing tests:
+✖ F bb2957e7: structured coverage entries (excluded with reason and source) appear online and in the PDF
+✖ F f9dd823d: Download PDF shares the title row and BEST PICK #1 precedes the board summary and filters
+✖ new brief carries the owner's template, the force-add fix, time reservation and progressive saving
+✖ payment, wallet, checkout, pricing and Swarm integration files are unchanged from V19.2
+✖ PDF: a real recovered Swarm report exports every pick, the statistical analysis and the final verdict, even when fonts never load
+✖ PDF parity: every block of every event's delivered analysis is drawn, in order, and shown online
+✖ report v3: validator rejects bad sums, intervals, invented prices, forced picks and unlabelled late reports
+✖ search: accent-insensitive, aliases, sport, country, competition, bookmaker, date and AND semantics
+✖ V18.1 brief: three native research-report stages (two specialists, one reviewer), two named outputs, research.md not declared

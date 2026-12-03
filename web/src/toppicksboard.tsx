@@ -8,6 +8,7 @@ import { useT } from "./i18n";
 import { timeFmt } from "./games";
 import { colorOf } from "./reportdash";
 import type { SwarmMeta } from "./reportdoc";
+import { BEST_SUPPORTED, FIVE_HEAD, LEGEND, LIMITED_HEAD, LIMITED_NO_PICK, LIMITED_WITH_PICK, altDiff, altRisk, altShortfall, fiveReasons } from "./reasons";
 import { CANON_RULE, RANK_RULE, MARKET_GROUPS, MARKET_GROUP_LABEL, evText, marketGroup, signed, calcText, confNote, confText, label, oddsText, pctText, pickPct, rankTitle, reasonText, riskText, riskWord, valueText, type Conf, type EventPicks, type PicksSummary, type TopPick } from "./toppicks";
 
 const when = (s?: string) => (!s ? "" : Number.isNaN(Date.parse(s)) ? s : timeFmt(s));
@@ -18,14 +19,14 @@ export function ConfBadge({ c }: { c: Conf }) {
   return <span className={`cbadge ${confCls(c)}`}>{confText(t, c)}</span>;
 }
 
-function Hero({ x, ev }: { x: TopPick; ev: EventPicks }) {
+function Hero({ x, ev, title }: { x: TopPick; ev: EventPicks; title?: string }) {
   const t = useT();
   return (
     <div className="pk-hero">
       {x.noP ? <div className="pk-ring num" style={{ "--p": 0 } as CSSProperties} role="img" aria-label={t("Probability not stated")}><span aria-hidden="true">–</span></div>
         : <div className="pk-ring num" style={{ "--p": x.p } as CSSProperties} role="img" aria-label={t("Estimated winning probability {p}", { p: pctText(x.p) })}><span>{pctText(x.p)}</span></div>}
       <div className="pk-main">
-        <p className="pk-rank">{rankTitle(t, 1)}</p>
+        <p className="pk-rank"><span className="pk-flag">{title ?? rankTitle(t, 1)}</span></p>
         <p className="pk-label">{label(x)}</p>
         <div className="pk-badges"><ConfBadge c={x.confidence} /><span className={`risk risk-${x.risk}`}>{x.riskStated ? `${t("Risk")}: ${x.riskStated}` : riskWord(t, x.risk)}</span><VerdictChip e={ev.e} />{x.tierStated && <span className="tchip">{x.tierStated.replace(/-/g, " ").toUpperCase()}</span>}</div>
         <Compare x={x} />
@@ -36,6 +37,7 @@ function Hero({ x, ev }: { x: TopPick; ev: EventPicks }) {
         <div><dt>{t("Value")}</dt><dd className={`num ${x.ev === undefined ? "" : x.ev >= 0 ? "good-t" : "bad-t"}`}>{valueText(t, x)}</dd></div>
         <div><dt>{t("Risk")}</dt><dd>{riskText(t, x)}</dd></div>
       </dl>
+      <p className="fine pk-legend">{t(LEGEND)}</p>
       <div className="pk-why">
         <h4>{t("Why the Swarm selected this pick")}</h4>
         <ul className={x.why.length ? undefined : "muted"}>{reasonText(t, x).map((w, i) => <li key={i}>{w}</li>)}</ul>
@@ -47,8 +49,9 @@ function Hero({ x, ev }: { x: TopPick; ev: EventPicks }) {
   );
 }
 
-function Alt({ x, ev, color }: { x: TopPick; ev: EventPicks; color: string }) {
+function Alt({ x, ev, color, best }: { x: TopPick; ev: EventPicks; color: string; best?: TopPick }) {
   const t = useT();
+  const diff = best && best !== x ? altDiff(t, x, best) : [];
   return (
     <li className="pk-alt">
       <div className="pk-alt-head">
@@ -58,8 +61,11 @@ function Alt({ x, ev, color }: { x: TopPick; ev: EventPicks; color: string }) {
       </div>
       <div className="pbar" role="img" aria-label={t("Estimated winning probability {p}", { p: pctText(x.p) })} style={{ "--c": color, "--p": x.p } as CSSProperties}><span className="pbar-fill" /></div>
       <p className="fine num">{oddsText(t, x)} · {valueText(t, x)} · <ConfBadge c={x.confidence} /> · <span className={`risk risk-${x.risk}`}>{riskWord(t, x.risk)}</span></p>
-      <p className="pk-alt-h">{t("Why the Swarm selected this pick")}</p>
+      <p className="pk-alt-h">{t("Why it is worth considering")}</p>
       <ul className={`pk-alt-why${x.why.length ? "" : " muted"}`}>{reasonText(t, x).map((w, i) => <li key={i}>{w}</li>)}</ul>
+      {diff.length > 0 && <><p className="pk-alt-h">{t("How it differs from the best pick")}</p>
+        <ul className="pk-alt-why pk-diff">{diff.map((w, i) => <li key={i}>{w}</li>)}</ul></>}
+      <p className="pk-alt-risk"><span className="strong">{t("Main risk")}:</span> {altRisk(t, x)}</p>
       <p className="pk-alt-h">{t(x.canonical ? "The numbers behind it" : "Ranking calculation")}</p>
       <ul className="pk-alt-why pk-calc">{calcText(t, x, ev).map((w, i) => <li key={i}>{w}</li>)}</ul>
     </li>
@@ -76,16 +82,35 @@ export function EventPicksCard({ x, onGo, heading = true }: { x: EventPicks; onG
         <span className="bb-rank num" aria-label={x.rank ? t("Rank {n}", { n: x.rank }) : undefined}>{x.rank ?? "–"}</span>
         <div className="bb-ev"><h3 className="bb-title">{x.e.label}</h3><p className="fine">{(x.e.sport ?? x.e.league ?? t("Event")).toUpperCase()}{x.e.start ? ` · ${when(x.e.start)}` : ""} · {t("{n} markets analysed", { n: x.markets })}</p></div>
       </div>}
+      {/* V22: weak evidence never ends on a bare NO BET headline: the best-supported option the Swarm analysed leads,
+          labelled with its limitation; with no option at all, the limitation and the five reasons give the guidance. */}
       {x.noBet ? <>
         <NoBetNote x={x} />
-        {x.picks.length > 0 && <ol className="pk-alts" aria-label={t("Ranked alternatives")}>{x.picks.map((a) => <Alt key={a.key} x={a} ev={x} color={color} />)}</ol>}
+        {best && <Hero x={best} ev={x} title={t(BEST_SUPPORTED)} />}
+        {alts.length > 0 && <ol className="pk-alts" aria-label={t("Ranked alternatives")}>{alts.map((a) => <Alt key={a.key} x={a} ev={x} color={color} best={best} />)}</ol>}
       </> : best ? <>
         <Hero x={best} ev={x} />
-        {alts.length > 0 ? <ol className="pk-alts" aria-label={t("Ranked alternatives")}>{alts.map((a) => <Alt key={a.key} x={a} ev={x} color={color} />)}</ol>
-          : <p className="fine">{t(best.canonical ? "The Swarm named no supported alternative for this event." : "No other market reached the 40% Swarm probability needed for a supported alternative.")}</p>}
+        {alts.length > 0 && <ol className="pk-alts" aria-label={t("Ranked alternatives")}>{alts.map((a) => <Alt key={a.key} x={a} ev={x} color={color} best={best} />)}</ol>}
       </> : <UnavailableNote missing={!!x.e.missing} gap={x.gap} />}
+      {best && altShortfall(t, x) && <p className="fine pk-short">{altShortfall(t, x)}</p>}
+      {(best || x.noBet) && <FiveReasons x={x} />}
       {onGo && <button type="button" className="btn ghost small no-print" onClick={() => onGo(x.e.n)}>{t("View full analysis")}</button>}
     </li>
+  );
+}
+
+/** V22: the five numbered reasons (same helper as the PDF), adapted to the sport; empty sections say so. */
+export function FiveReasons({ x }: { x: EventPicks }) {
+  const t = useT();
+  const rs = fiveReasons(t, x);
+  return (
+    <section className="pk-five" aria-label={`${t(FIVE_HEAD)} · ${x.e.label}`}>
+      <h4 className="pk-five-h">{t(FIVE_HEAD)}</h4>
+      <ol className="pk-five-list">{rs.map((r) => <li key={r.key} className={r.stated ? undefined : "is-empty"}>
+        <span className="pk-five-n num" aria-hidden="true">{r.n}</span>
+        <div className="pk-five-b"><p className="strong">{r.title}</p>{r.lines.map((l, i) => <p key={i} className={r.stated ? undefined : "muted"}>{l}</p>)}</div>
+      </li>)}</ol>
+    </section>
   );
 }
 
@@ -100,10 +125,11 @@ export function UnavailableNote({ missing, gap }: { missing: boolean; gap?: stri
 export function NoBetNote({ x }: { x: EventPicks }) {
   const t = useT();
   return (
-    <div className="pk-nobet">
-      <p><span className="vchip vchip-no">{t("Swarm verdict")}: {t("NO BET")}</span></p>
-      <p className="strong">{t("The Swarm found insufficient evidence for a primary forecast on this event.")}</p>
+    <div className="pk-nobet" role="note">
+      <p className="strong pk-nobet-h">{t(LIMITED_HEAD)}</p>
+      <p className="fine">{t("The Swarm found insufficient evidence for a primary forecast on this event.")} <span className="vchip vchip-no">{t("Swarm verdict")}: {t("NO BET")}</span></p>
       {x.noBet?.reason && <p className="fine">{t("Reason given by the Swarm: {r}", { r: x.noBet.reason })}</p>}
+      <p className="fine">{t(x.picks.length ? LIMITED_WITH_PICK : LIMITED_NO_PICK)}</p>
     </div>
   );
 }

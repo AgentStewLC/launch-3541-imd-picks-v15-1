@@ -767,3 +767,29 @@ html[lang="zh"]{--font-body:"Inter","Noto Sans SC","Noto Sans JP",system-ui,sans
 .tip:hover .tip-box,.tip:focus-within .tip-box{display:block;visibility:visible;opacity:1}
 @media (prefers-reduced-motion:reduce){.cmp-bar span{animation:none}}
 @media print{.fbar{display:none}.xsum{break-inside:avoid}}
+
+/* V22 Swarm report: BEST PICK flag, alternative cards side by side when there is room, five numbered reasons. */
+.pk-flag{display:inline-flex;align-items:center;min-height:28px;padding:0 var(--s3);border-radius:999px;background:var(--mint);color:var(--mint-ink);font:700 var(--t-s)/1 var(--font-display)}
+.pk-legend{grid-column:1/-1;margin:0}
+.pk-alts{grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));align-items:start}
+.pk-alt{border:1px solid var(--line);border-inline-start:3px solid color-mix(in srgb,var(--c) 70%,transparent)}
+.pk-alt-risk{margin:0;font-size:var(--t-xs);color:var(--muted)}.pk-alt-risk .strong{color:var(--text)}
+.pk-short{margin:0}
+.pk-nobet-h{font:600 var(--t-m)/1.3 var(--font-display);margin:0}
+.pk-nobet{display:grid;gap:var(--s1);padding:var(--s3);border-radius:var(--r-s);border:1px solid color-mix(in srgb,var(--warn) 55%,transparent);background:color-mix(in srgb,var(--warn) 8%,transparent)}
+.pk-nobet p{margin:0}
+.pk-five{display:grid;gap:var(--s2);padding:var(--s3);border-radius:var(--r-s);background:var(--card);border:1px solid var(--line)}
+.pk-five-h{margin:0;font:600 var(--t-m)/1.3 var(--font-display)}
+.pk-five-list{list-style:none;margin:0;padding:0;display:grid;gap:var(--s2)}
+.pk-five-list li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:var(--s3);align-items:start;padding-block:var(--s2);border-top:1px solid var(--line)}
+.pk-five-list li:first-child{border-top:0;padding-top:0}
+.pk-five-n{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:color-mix(in srgb,var(--c) 22%,var(--card-2));border:1px solid var(--c);color:var(--text);font-weight:700;font-size:var(--t-xs)}
+.pk-five-list li.is-empty .pk-five-n{background:var(--card-2);border-color:var(--line-2);color:var(--muted)}
+.pk-five-b{display:grid;gap:2px;min-width:0;overflow-wrap:anywhere;font-size:var(--t-s)}
+.pk-five-b p{margin:0}
+@media print{.pk-five,.pk-alt{break-inside:avoid-page}.pk-flag{background:#0B8F66;color:#fff}}
+/* V22: the hero's text column never grows past its track (320 px phones); below 360 px the ring sits above the pick. */
+.pk-main{grid-template-columns:minmax(0,1fr)}
+.pk-main>*{min-width:0;max-width:100%}
+.pk-flag{max-width:100%;white-space:normal;padding-block:var(--s1)}
+@media (max-width:360px){.pk-hero{grid-template-columns:minmax(0,1fr)}}

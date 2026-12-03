@@ -1,3 +1,96 @@
+# V22 (2026-12-02, this round): Swarm report update (best pick, two alternatives, five reasons, PDF parity)
+
+**Status: code and export in this repository only. Nothing was deployed.** The committed `dist/` is the next preview build. The IMD publisher pins it after the job; this job ran no publish command. Production (imdpicks.com) was not touched.
+
+**What changed (report output only; the Swarm, its brief, parsing and ranking are unchanged)**
+- `web/src/reasons.ts` (new, shared by the web report and the PDF):
+  - `fiveReasons` returns exactly five numbered sections per event:
+    1. Recent form and key statistics
+    2. Head-to-head and matchup
+    3. Strengths, weaknesses and tactics
+    4. Injuries, lineups and conditions
+    5. Value, likelihood and risk
+  - Titles adapt to the sport (`sportKind`):
+    - Boxing/MMA: fighter records, previous meetings and style matchup, striking/grappling edges, weigh-in/camp/fight-day news.
+    - Tennis, darts, snooker, badminton, table tennis: head-to-head record, playing style, fitness and surface.
+    - Golf and racing: course/track and field matchup; fitness, entries and conditions.
+  - Reasons 1–4 are only the Swarm's own delivered sentences. Process notes, bare links, id lines and parser fragments are filtered out, and a sentence that is already shown is not repeated.
+  - Reason 5 restates figures the report already carries: Swarm probability, recorded odds, implied probability and value. It labels confidence as "how strong the evidence is, not the chance of winning" and gives the Swarm's first stated risk.
+  - A section with no delivered evidence says "Not stated in the Swarm report for this event." Nothing is filled in.
+  - `altDiff` says how each alternative differs from the best pick: the market, the Swarm's probability gap and the recorded price gap. `altRisk` gives its main risk. `altShortfall` states plainly when the evidence supports fewer than two alternatives.
+- `web/src/toppicksboard.tsx` (online report):
+  - The prominent mint "BEST PICK #1" badge.
+  - A one-line legend that separates probability, confidence and odds.
+  - Alternative cards with "Why it is worth considering", "How it differs from the best pick" and "Main risk".
+  - The five numbered reasons under every analysed event.
+  - Weak evidence: the Swarm's NO BET verdict is no longer the headline. "Evidence is limited for this event" leads, with the Swarm's verdict and reason, followed by the best-supported option it analysed (labelled "BEST-SUPPORTED OPTION", high risk) or, when it analysed none, guidance without an invented pick.
+- `web/src/reportpdf.ts` (PDF, fixed in place; same canvas renderer):
+  - Draws the same badge, legend, alternative difference and main-risk lines, weak-evidence guidance and five reasons (`drawReasons`), using the same helpers.
+  - The card height measurement includes the new lines, so nothing is cut off.
+- `web/src/reportdoc.ts` `decText`: display only. A computed long decimal (1.7407407407407407) is shown as 1.741. Recorded prices with up to three decimals are shown as written. Stored figures are unchanged.
+- `web/src/styles.css`: V22 block at the end; existing tokens only.
+- `web/src/i18n-ui/v40.ts`: the 33 new strings in all 10 non-English languages (the worker's own translations, not reviewed by native speakers). Merged in `i18n-ui/index.ts` and `i18n-hi.ts`.
+- `web/tests/v22-report.test.mjs`: 9 new tests.
+
+**Important: the export also ships PR #15's source.** The previous job (PR #15, "FINAL PREMIUM UPGRADE") changed `web/src` but did not rebuild `dist/`:
+- The committed bundle still carried research brief `imd-picks-brief/7.3.0`, while `web/src/predict.ts` says `8.0.0`.
+- PR #15 also touched `orders.ts` and `swarm.ts`.
+- Rebuilding from the current source was the only way to deliver this report change. The new `dist/` therefore also contains PR #15's already-merged changes, including brief 8.0.0.
+- No payment or settlement file is among them.
+
+**Checks run after the last source change** (raw output in `docs/validation/v22/`)
+| Check | Command (from `web/`) | Result |
+|---|---|---|
+| Production build | `npm run build` | exit 0 (`build.txt`) |
+| Typecheck | `npx tsc --noEmit`; `npx tsc --noEmit -p worker` | both exit 0 |
+| Translations | `node scripts/i18n-check.mjs` | PASS, 1114 strings × 10 languages |
+| Web tests | `node --test --experimental-strip-types --import ./tests/ts-resolve.mjs tests/*.test.mjs server/indexer.test.mjs` | 339 tests: 308 pass, 29 fail, 2 skipped (`unit-tests.txt`) |
+| New V22 tests | `node --test … tests/v22-report.test.mjs` | 9/9 pass |
+| Worker tests | `node --test --experimental-strip-types worker/test/*.test.mjs` | 35/35 pass |
+| Design probe | `node .imd/reads/skills/design-critic/scripts/taste.mjs --out test/scratch/taste` (repo root, Playwright Chromium installed outside the repo) | 16/16 pass at 320/390/1440 (`taste.json`) |
+| Report render and PDF | Playwright on the built export, route `#/recovered/2ca87b37…` (offline report, 4 NHL events) | see below (`report-render.json`) |
+
+**Report render result.** At 320, 390 and 1440 px:
+- All 4 events show BEST PICK #1, 2 alternative cards (each with a difference list and a main risk), 5 numbered reasons and the legend.
+- Horizontal overflow is 0 px, and there are no page errors.
+- Download PDF produced `IMD-PICKS-recovered-2ca87b37.pdf` (12 pages, 3.3 MB, `%PDF-1.4`) at 390 and 1440. Its text layer contains each new heading once per event: 4 × "Five reasons behind these picks", 8 × "How it differs from the best pick", plus all five reason titles.
+- The only console errors were the existing wallet RPC reads failing offline (this sandbox has no internet).
+
+**Failing tests, stated plainly**
+- **26 tests failed before this change and still fail** (`failing-before-and-after.txt`). They are older version tests (V16–V20 brief wording, older parity rules) that later merged versions superseded. This round did not touch them.
+- **3 tests newly fail** (`failing-after-only.txt`): "dist/ is built from the V17 source", "dist/ is built from the V18 source" and "the export is rebuilt from the current job builder".
+  - They inspect the bundle for the old brief (`imd-picks-brief/7.3.0` and its wording).
+  - They passed only because `dist/` was stale. They now fail because the export is built from the current source (brief 8.0.0, see above).
+  - They were left unchanged rather than rewritten to pass.
+- **Not performed:**
+  - A live paid order or a new Swarm job. Nothing was charged or sent, and no wallet was connected.
+  - A visual page-by-page inspection of the PDF images. The PDF was checked by download, page count and text layer.
+  - Live sports-feed reads. The browser here is offline. The feed code is unchanged, and the worker tests and feed-related unit tests are in the results above.
+  - A screen-reader session.
+
+**Not modified** (`git diff --name-only HEAD` lists no file under `contracts/`, root `src/`, `script/`, `web/worker/`, `deploy/`, `web/src/engine/`, and no checkout, escrow, wallet, swap, pricing, capacity, gate, config, orders, session or `imd-runtime.json` file): payment and settlement code, smart contracts, token and wallet addresses, pricing, payment distribution, transaction history, customer balances, API integrations, data and migrations.
+
+**Better Interface review (changed surfaces: picks board, alternative cards, five reasons, PDF cards)**
+- **Accessibility, checked in Chromium and from source:**
+  - The reasons are an `<ol>` in a labelled `<section>`; the numbers are `aria-hidden`.
+  - The weak-evidence block is `role="note"`.
+  - The badge text is mint on `--mint-ink`, the brand's existing high-contrast pair.
+  - Empty sections use the muted token (passes the probe's contrast check).
+  - Unperformed: screen-reader session.
+- **Layout, checked in Chromium:**
+  - Finding: 38 px overflow at 320 caused by the hero's inner grid (`.pk-main` sized to its content).
+  - Fix: `web/src/styles.css:791`, `minmax(0,1fr)` track and single column under 360 px.
+  - Recheck: 0 px at 320/390/1440.
+  - Alternatives sit side by side when each can be at least 260 px wide, otherwise they stack.
+- **Writing:**
+  - Finding: reasons pulled run-log lines, bare URLs and a sentence cut at "St." (`web/src/reasons.ts:57`, `:87`). Fixed by filtering them.
+  - Finding: "Main risk: Main risk:" double label. Fixed.
+  - Finding: odds printed as 1.6666666666666665. Fixed in `web/src/reportdoc.ts:985`.
+  - Labels are short and plain, and empty sections say so.
+- **Typography:** no new sizes or faces. `--t-xs`/`--t-s`/`--t-m` and the display face only; the probe's type-size check passes.
+- **Colors:** existing tokens and the sport colour only. Confidence and risk keep their colours, and each also has a text label.
+- **UI:** reuses `.pk-ev`, `.pk-alt`, `.cbadge`, `.risk`, `.vchip`. No new motion. Print rules keep the cards whole.
+
 # V17.1 validation (2026-12-02): review fixes for V17
 
 **Scope.**

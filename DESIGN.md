@@ -361,3 +361,28 @@ No colour, type, spacing or breakpoint token changed. Both states reuse existing
 - **Markets checked table** (Complete Swarm analysis): `.ptable` inside `.tbl-wrap` with the columns Market, Status, Reason and Source (host link), shown for structured coverage.
 - **PDF headings**: INK `#0B1220` text. The sport or semantic colour is a 6px marker bar at the left margin, and the heading text is indented 16px. Tall table rows continue across pages under a repeated header.
 - **Responsive**: at 320–390px wide the title row wraps only the title; the button keeps its size. BEST PICK #1 and its selection sit above the fold at 320×700 and 390×844.
+
+
+## V22 (2026-12-02): Swarm report cards (`web/src/styles.css` "V22" block, `web/src/toppicksboard.tsx`, `web/src/reportpdf.ts`)
+
+No new tokens. Everything below uses the existing `--mint`, `--mint-ink`, `--warn`, `--card`, `--card-2`, `--line`, `--line-2`, `--muted`, `--text`, the per-sport `--c`, spacing `--s1`–`--s4`, radii `--r-s`, and the type sizes `--t-xs`/`--t-s`/`--t-m` with `--font-display` for headings.
+
+**Components**
+- `.pk-flag`: the BEST PICK #1 / BEST-SUPPORTED OPTION badge. A pill (999px radius) in `--mint` with `--mint-ink` text, 700 weight, `--t-s` display face, min height 28px. In print it is #0B8F66 with white text. In the PDF it is a mint (#40E5AC) bar with navy text.
+- `.pk-legend`: one `.fine` line under the best pick's figures. It separates probability, confidence and odds.
+- `.pk-alts` / `.pk-alt`: alternative cards. Grid `repeat(auto-fit, minmax(min(100%,260px),1fr))`, a 1px `--line` border and a 3px sport-colour inline-start edge. Sections in order:
+  - "Why it is worth considering" (the Swarm's reasons)
+  - "How it differs from the best pick" (`.pk-diff`)
+  - `.pk-alt-risk` "Main risk" (`--t-xs`, muted, bold label)
+  - the existing ranking calculation
+- `.pk-five`: the five reasons. A `--card` panel with a `--line` border, the heading `.pk-five-h` (`--t-m` display) and an `<ol class="pk-five-list">` of five rows. Each row has `.pk-five-n` (28px circle with a sport-colour border on a 22% tint, `--t-xs` bold) and `.pk-five-b` (title `.strong`, lines `--t-s`). Rows are divided by `--line`. A row with no delivered evidence (`.is-empty`) gets a neutral circle and muted text. In the PDF the rows are drawn with 16px-radius numbered discs in the sport colour (TRACK grey when empty), 19px bold titles and 17px lines.
+- `.pk-nobet` / `.pk-nobet-h`: the weak-evidence block (`--warn` 55% border, 8% tint). The heading is "Evidence is limited for this event" (`--t-m` display). The Swarm's NO BET verdict is a small `.vchip` beside the explanation, not the headline.
+- `.pk-short`: the `.fine` note shown when fewer than two alternatives are supported.
+
+**Responsive behaviour**
+- `.pk-main` uses a `minmax(0,1fr)` track and its children `min-width:0`, so long labels wrap instead of widening the card.
+- At 360px and below, `.pk-hero` is one column (the probability ring above the pick).
+- Alternatives are side by side when each can be at least 260px wide, otherwise they stack.
+- The five reasons are always one column.
+- Measured in Chromium: 0px horizontal overflow at 320, 390 and 1440 on the report route.
+- Print: `.pk-five` and `.pk-alt` avoid page breaks inside.
