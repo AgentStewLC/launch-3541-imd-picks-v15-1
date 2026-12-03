@@ -55,7 +55,8 @@ export type CanonPick = { rank: number; key: string; market: string; selection: 
   p: number; range?: [number, number]; decimal?: number; book?: string; at?: string; url?: string; implied?: number; ev?: number; evStated: boolean;
   confidence?: string; evidence?: string; tier?: string; why?: string; outcomeWhy?: string;
   /** V21.1: fields missing from the structured artifact that were read from the verified Markdown for the same selection. */ recovered?: string[];
-  /** V21.1: the validated structured market kind ("total", "handicap", …) when the artifact states one. */ kind?: string };
+  /** V21.1: the validated structured market kind ("total", "handicap", …) when the artifact states one. */ kind?: string;
+  /** V22.1: the delivered settlement split (win / push / loss shares) of this outcome, when stated. */ settle?: Settle };
 /**
  * V21.1: `picks` may be empty: an explicit insufficient-evidence decision (`insufficient`, with the Swarm's `decisionWhy`)
  * or a declared forecast that cannot be read from the verified artifacts (`gap`). Neither is ever replaced by another outcome.
@@ -822,12 +823,27 @@ function fromV3(b: Bundle, mdDoc: ReportDoc, opts: { deliveredAtMs?: number; kno
         p: cx.p, range: cx.interval, decimal: dec, book: pr?.book ?? rec?.book, at: pr?.observedAt ?? rec?.at, url: pr?.url ?? rec?.url,
         implied: dec !== undefined ? be ?? 1 / dec : undefined, ev, evStated: dec !== undefined && (evS !== undefined || (!pr && rec?.evStated === true)),
         confidence: str(cm.confidence), evidence: str(cm.evidenceQuality), tier: str(d.tier), why: str(typeof d.why === "string" ? d.why.trim() : undefined), outcomeWhy: str(typeof cx.why === "string" ? cx.why.trim() : undefined),
-        recovered: rec ? ["odds", "bookmaker", "observation time", ...(evS === undefined && rec.ev !== undefined ? ["EV"] : [])] : undefined };
+        recovered: rec ? ["odds", "bookmaker", "observation time", ...(evS === undefined && rec.ev !== undefined ? ["EV"] : [])] : undefined,
+        settle: (cx as { settle?: Settle }).settle };
     };
     const altDecl = Array.isArray((r as { alternatives?: unknown }).alternatives) ? ((r as unknown as { alternatives: { rank?: unknown; marketId?: unknown; outcomeId?: unknown; tier?: unknown; why?: unknown }[] }).alternatives) : [];
     const altSorted = altDecl.map((a, k) => ({ a, k })).sort((x, y) => (Number(x.a?.rank) || 99 + x.k) - (Number(y.a?.rank) || 99 + y.k)).map((x) => x.a);
     // V21.1: an explicit insufficient-evidence decision keeps any declared alternatives in their own ranks, never as a primary.
-    const canonPicks = [...(insufficient ? [] : [canonOf(1, decl)]), ...altSorted.slice(0, 2).map((a, k) => canonOf(k + 2, a))].filter((x): x is CanonPick => !!x);
+    // V22.1: one card per exact wager. A declaration repeating an earlier one (same market, selection, line, period and
+    // settlement) is dropped before up to two alternatives are taken; the Swarm's order and values stay for the rest.
+    const wager = (x: CanonPick) => [norm(x.market), norm(x.selection), x.line ?? "", norm(x.period ?? ""), norm(x.rule ?? "")].join("|");
+    const seenW = new Set<string>(), primaryPick = insufficient ? undefined : canonOf(1, decl);
+    if (primaryPick) { seenW.add(primaryPick.key); seenW.add(wager(primaryPick)); }
+    const altPicks: CanonPick[] = [];
+    let slots = 0;
+    for (const a of altSorted) {
+      if (slots >= 2) break;
+      const c = canonOf(slots + 2, a);
+      if (c && (seenW.has(c.key) || seenW.has(wager(c)))) continue;
+      slots++;
+      if (c) { seenW.add(c.key); seenW.add(wager(c)); altPicks.push(c); }
+    }
+    const canonPicks = [...(primaryPick ? [primaryPick] : []), ...altPicks];
     const rx = r as unknown as Record<string, unknown>;
     const canonMeta = { eventVerdict: str(rx.eventVerdict), overallRisk: str(rx.overallRisk), createdAt: str(rx.createdAt), researchCutoff: str(rx.researchCutoff), modelVersion: str(rx.modelVersion), source: "json" as const, mdVerdict: md?.canon?.eventVerdict };
     // V21.1: the structured event verdict travels with the event whatever the pick array holds. A declared primary that is

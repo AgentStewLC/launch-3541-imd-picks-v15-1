@@ -10,7 +10,7 @@
  * stated risk. A section with no delivered evidence says so; nothing is filled in.
  */
 import { decText, sentences, type DocEvent } from "./reportdoc";
-import { calcText, confText, riskText, type EventPicks, type TopPick } from "./toppicks";
+import { calcText, confShown, type EventPicks, type TopPick } from "./toppicks";
 
 type Tr = (s: string, v?: Record<string, string | number>) => string;
 export type SportKind = "combat" | "duel" | "field" | "team";
@@ -56,8 +56,35 @@ const short = (s: string) => {
 /** Not a reason: a bare link, an event id or start line, a run log line about which specialist took part, a fragment. */
 const NOISE = /^(?:alternative|alt\.?) #\d|^primary forecast:|^observed \d{4}-\d{2}-\d{2}|^https?:\/\/\S+$|^start \d{4}-\d{2}-\d{2}|\b[a-z]+:espn:\d+|participated:\s*(?:yes|no)|as recorded in specialist|exact build not exposed/i;
 const usable = (s: string) => s.length >= 25 && !NOISE.test(s);
-/** The Swarm's research-process notes ("Stage 1 …", "this review concurs") are kept, but after plain evidence. */
-const PROCESS = /\bstage \d\b|\breview(?:er)?\b|\bspecialist\b/i;
+/** The Swarm's research-process notes ("Stage 1 …", "this review concurs", "Recheck rejects …") never fill reasons 1–4. */
+const PROCESS = /\bstage \d\b|\breview(?:er|ed)?\b|\bspecialist\b|\brecheck|\bsnapshots?\b|\bmethodolog|\battribut|\bthis assignment\b|\bre-?observed\b/i;
+/**
+ * V22.1: the delivered event's labelled notes (Markdown labels and structured topic fields) that feed a reason first:
+ * the verified baseline for form, matchup notes for head-to-head, goaltending/tactics for edges and availability for news.
+ */
+const NOTE_FOR: Record<"form" | "h2h" | "edge" | "news", RegExp> = {
+  form: /^(?:statistics and form|verified (?:descriptive )?baseline|(?:recent )?form|statistics|stats|records?|fighter records?|momentum)\b/i,
+  h2h: /^(?:matchups?|head[- ]to[- ]head|h2h|previous meetings?|style matchup)\b/i,
+  edge: /^(?:goaltending|goalies?(?: and [a-z ]+)?|pitching|starting pitchers?|tactics?|strengths?(?: and weaknesses)?|striking|grappling|edges?)\b/i,
+  news: /^(?:injuries and availability|availability|injur(?:y|ies)(?: and [a-z ]+)?|lineups?|team news|news|weather|rest and schedule|weigh-?ins?|fitness|conditions)\b/i,
+};
+/** Notes that are method, review or price-process commentary: their sentences never fill reasons 1–4. */
+const PROCESS_NOTE = /review|challenge|disagree|price (?:history|movement)|sensitivity|^stage \d|specialist|outcome table|markets checked|^risks?$|main risk|^tier$|^probability$|^confidence$|^verdict$/i;
+/** A labelled note's text as up to two short lines (sentences joined to ~220 characters; bare link labels dropped). */
+function noteLines(text: string): string[] {
+  // Only neighbouring sentences are joined, so every line is a contiguous passage of the delivered note.
+  const ok = (x: string) => x.length >= 12 && !PROCESS.test(x) && /\d|\b(?:is|are|was|were|has|have|had|remains?|returns?|confirmed|reported|out|likely)\b/i.test(x);
+  const out: string[] = []; let cur = "";
+  const flush = () => { if (cur && out.length < 2) out.push(cur); cur = ""; };
+  for (const x of sentences(text).map((y) => y.trim())) {
+    if (out.length >= 2) break;
+    if (!ok(x)) { flush(); continue; }
+    if (cur && (cur + " " + x).length > 220) flush();
+    cur = cur ? `${cur} ${x}` : x;
+  }
+  flush();
+  return out;
+}
 
 /** The five reasons of one event, always five sections in the brief's order. */
 export function fiveReasons(t: Tr, ev: EventPicks): Reason[] {
@@ -89,18 +116,27 @@ export function fiveReasons(t: Tr, ev: EventPicks): Reason[] {
     const i = md.indexOf(x.trim().slice(0, 25));
     return i > 3 && /\b(?:St|Mt|Mr|Dr|vs|No|Jr|Sr)\.\s$/.test(md.slice(Math.max(0, i - 6), i));
   };
-  const pool = [...momentum, ...e.findings, ...support, ...against, ...injuries];
+  // V22.1: method, review and price-process commentary is excluded from reasons 1–4 (the full analysis keeps it).
+  const procText = e.notes.filter((n) => PROCESS_NOTE.test(n.label.trim())).map((n) => key(n.text)).join(" \n ");
+  const isProc = (x: string) => PROCESS.test(x) || (!!procText && key(x).length >= 20 && procText.includes(key(x).slice(0, 60)));
+  const pool = [...momentum, ...e.findings, ...support, ...against, ...injuries].filter((x) => !isProc(x));
+  // The structured field and its Markdown twin (same text plus source labels) count once: the shorter, cleaner one.
+  const notesFor = (k: keyof typeof NOTE_FOR) => e.notes.filter((n) => NOTE_FOR[k].test(n.label.trim())).sort((a, b) => a.text.length - b.text.length)
+    .filter((n, i, a) => !a.slice(0, i).some((o) => key(n.text).startsWith(key(o.text).slice(0, 40)))).flatMap((n) => noteLines(n.text)).filter((x) => !isProc(x));
   const any = () => true;
+  const fill = (...steps: [string[], (s: string) => boolean, number?][]) => steps.reduce<string[]>((acc, [l, f, n]) => (acc.length >= 2 ? acc : [...acc, ...take(l, f, Math.min(n ?? 2, 2 - acc.length))]), []);
   // 2 and 4 are claimed first so a head-to-head or injury sentence lands in its own section, not in "recent form".
-  const h2h = take(pool, (s) => H2H.test(s) || ((kind === "combat" || kind === "field") && MATCHUP.test(s)));
+  const h2h = fill([notesFor("h2h"), any], [pool, (s) => H2H.test(s) || ((kind === "combat" || kind === "field") && MATCHUP.test(s))]);
   // Each section takes at most two lines; a later source only fills what the earlier one left, so nothing is claimed
   // (and hidden from the other sections) without being shown.
-  const fill = (...steps: [string[], (s: string) => boolean, number?][]) => steps.reduce<string[]>((acc, [l, f, n]) => (acc.length >= 2 ? acc : [...acc, ...take(l, f, Math.min(n ?? 2, 2 - acc.length))]), []);
-  const news = fill([injuries, any], [pool, (s) => NEWS.test(s)]);
-  const form = fill([momentum, (s) => !H2H.test(s)], [pool, (s) => FORM.test(s) && !NEWS.test(s)]);
-  const edge = kind === "combat" ? fill([pool, (s) => EDGE_COMBAT.test(s)], [[...support, ...against], any])
-    : fill([support, any, 1], [against, any, 1], [pool, any]);
-  const value = valueLines(t, ev, risks.filter((x) => !cut(x)));
+  const clean = (l: string[]) => l.filter((x) => !isProc(x));
+  const news = fill([notesFor("news"), any], [clean(injuries), any], [pool, (s) => NEWS.test(s)]);
+  const form = fill([notesFor("form"), any], [clean(momentum), (s) => !H2H.test(s)], [pool, (s) => FORM.test(s) && !NEWS.test(s)]);
+  const edge = kind === "combat" ? fill([notesFor("edge"), any, 1], [pool, (s) => EDGE_COMBAT.test(s)], [clean([...support, ...against]), any])
+    : fill([notesFor("edge"), any, 1], [clean(support), any, 1], [clean(against), any, 1], [pool, any]);
+  const riskNotes = e.notes.filter((n) => /^(?:risks?|main risks?)$/i.test(n.label.trim())).flatMap((n) => sentences(n.text));
+  const reviewText = e.notes.filter((n) => /review|challenge|disagree|^stage \d|specialist/i.test(n.label.trim())).map((n) => key(n.text)).join(" \n ");
+  const value = valueLines(t, ev, [...riskNotes, ...risks].filter((x) => !cut(x) && !PROCESS.test(x) && !(reviewText && key(x).length >= 20 && reviewText.includes(key(x).slice(0, 60)))));
   const sec = (n: number, k: ReasonKey, lines: string[]): Reason => ({ n, key: k, title: t(titles[k]), lines: lines.length ? lines : [t(NOT_STATED)], stated: lines.length > 0 });
   return [sec(1, "form", form), sec(2, "h2h", h2h), sec(3, "edge", edge), sec(4, "news", news), sec(5, "value", value)];
 }
@@ -112,11 +148,11 @@ function valueLines(t: Tr, ev: EventPicks, risks: string[]): string[] {
   if (best) {
     out.push(calcText(t, best, ev)[0]);
     if (!best.odds) out.push(t("Odds not recorded in the report, so value cannot be computed."));
-    out.push(t("{c}: how strong the evidence is, not the chance of winning.", { c: confText(t, best.confidence) }));
+    out.push(confShown(t, best) === t("Confidence not stated") ? t("Confidence not stated by the Swarm for this pick.") : t("{c}: how strong the evidence is, not the chance of winning.", { c: confShown(t, best) }));
   }
-  const rs = risks.map((x) => short(x).replace(/^main risks?\s*:\s*/i, "")).filter(usable), r = rs.find((x) => !PROCESS.test(x)) ?? rs[0];
+  const rs = risks.map((x) => short(x).replace(/^main risks?\s*:\s*/i, "")).filter(usable), r = rs[0];
   if (r) out.push(`${t("Main risk")}: ${r}`);
-  else if (best) out.push(`${t("Main risk")}: ${riskText(t, best)}`);
+  else if (best) out.push(`${t("Main risk")}: ${altRisk(t, best)}`);
   return out;
 }
 
@@ -139,8 +175,23 @@ export function altDiff(t: Tr, x: TopPick, best: TopPick): string[] {
   return out;
 }
 
-/** The main risk of an alternative: the site's risk class and its stated causes (probability, range, confidence, price). */
-export const altRisk = (t: Tr, x: TopPick) => riskText(t, x);
+/**
+ * V22.1: the main risk of one selection in the Swarm's own words: a sentence of its delivered reasoning that states how
+ * it loses or what could go wrong (after a "but"), else its delivered settlement rule. The risk class stays in the badge.
+ */
+const LOSS = /\blos(?:es|e|ing|s) (?:if|on|when|to)\b|\bloses\b|\bloss-state\b|\brefund|\bpush(?:es)?\b|\bvoid\b|\btied?\b|\brisk\b|uncertain|unconfirmed|not confirmed|depends? on\b|\bnegative\b/i;
+export const NO_PICK_RISK = "The Swarm did not state a risk specific to this selection.";
+export function altRisk(t: Tr, x: TopPick): string {
+  for (const w of x.why) for (const s of sentences(w)) {
+    if (PROCESS.test(s)) continue;
+    const m = /,\s*but\s+(.{12,})$/i.exec(s.trim());
+    if (!(m ? LOSS.test(m[1]) : LOSS.test(s) && !/\bprotects?\b|\bwins? if\b|\bcovers?\b/i.test(s))) continue;
+    const r = (m ? m[1] : s).trim();
+    return r.charAt(0).toUpperCase() + r.slice(1);
+  }
+  if (x.rule && /\bpush on\b|refund|\bvoid\b|regulation|overtime/i.test(x.rule)) return t("Settles as stated: {r}.", { r: x.rule.replace(/\.$/, "") });
+  return t(NO_PICK_RISK);
+}
 
 /** What the reader is told when fewer than two alternatives are supported (nothing is invented to fill the slot). */
 export function altShortfall(t: Tr, ev: EventPicks): string | undefined {
@@ -157,3 +208,9 @@ export const LIMITED_HEAD = "Evidence is limited for this event";
 export const LIMITED_WITH_PICK = "The Swarm's verdict is NO BET: its evidence is too thin for a full wager recommendation. This is the best-supported option it analysed. Treat it as high risk.";
 export const LIMITED_NO_PICK = "No selection is invented. The five reasons below show what the Swarm found; wait for confirmed team or fighter news and live prices before considering a bet on this event.";
 export const FIVE_HEAD = "Five reasons behind these picks";
+export const BEST_SUPPORTED_SHORT = "Best-supported option";
+/**
+ * V22.1: the lead of an event's summary row (web at-a-glance and both PDF cover tables): BEST PICK #1, or for weak
+ * evidence "Best-supported option" when the Swarm analysed one, else "Evidence is limited for this event". Never NO BET.
+ */
+export const summaryHead = (t: Tr, x: Pick<EventPicks, "noBet" | "picks">) => (!x.noBet ? t("BEST PICK #1") : x.picks.length ? t(BEST_SUPPORTED_SHORT) : t(LIMITED_HEAD));

@@ -386,3 +386,13 @@ No new tokens. Everything below uses the existing `--mint`, `--mint-ink`, `--war
 - The five reasons are always one column.
 - Measured in Chromium: 0px horizontal overflow at 320, 390 and 1440 on the report route.
 - Print: `.pk-five` and `.pk-alt` avoid page breaks inside.
+
+## V22.1 (2026-12-03): report summary and badges (`web/src/styles.css`, `web/src/toppicksboard.tsx`)
+
+- `.pboard` is now only a grid (`gap: var(--s4)`): no padding, background, border or radius, so event cards align with
+  the report header edges; the mint BEST PICK accent on `.pk-hero` is unchanged.
+- "Your forecasts at a glance" uses the existing `.rpanel` disclosure (`details.rpanel.xsum`, collapsed by default,
+  event count in `--muted` at the end of the summary row); `.xsum` itself only resets margin. Event cards follow it
+  directly, so the first BEST PICK card sits right under the report controls on a 390 px screen.
+- New badge state `.conf-none` (`--cc: var(--muted)`) for "Confidence not stated" when the Swarm gave no rating.
+- No new colours, fonts, sizes or breakpoints.

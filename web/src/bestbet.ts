@@ -246,8 +246,12 @@ export function board(doc: Pick<ReportDoc, "events"> & { cutoff?: string; purcha
   };
 }
 
+/** V22.1: a stated period that carries settlement scope (overtime, shootout, extra time, penalties, regulation) is part of the wager. */
+const SCOPE = /\b(?:ot|overtime|shoot-?out|extra[- ]time|penalt|regulation|incl)/i;
+/** V22.1: the period as a reader sees it ("Full game incl. OT/shootout" → "Full game, including overtime and shootout"). */
+export const periodText = (p: string) => p.replace(/\s+incl\.?\s+/i, ", including ").replace(/\bOT\s*\/\s*shoot-?out\b/i, "overtime and shootout").replace(/\bOT\b/g, "overtime");
 /** The exact bet as one label (selection, market, line, period), used by the board, the match cards and the PDF. */
-export const pickLabel = (c: Pick<Candidate, "selection" | "market" | "line" | "period"> & { rule?: string; unit?: string }) => `${c.selection} · ${c.market}${c.line !== undefined && !c.market.includes(String(c.line)) && !c.selection.includes(String(Math.abs(c.line))) ? ` ${c.line > 0 && !/total|over|under/i.test(c.market) ? "+" : ""}${c.line}` : ""}${c.period && periodKey(c.period) !== "full" ? ` · ${c.period}` : ""}${c.unit ? ` · ${c.unit}` : ""}${c.rule ? ` · ${c.rule}` : ""}`;
+export const pickLabel = (c: Pick<Candidate, "selection" | "market" | "line" | "period"> & { rule?: string; unit?: string }) => `${c.selection} · ${c.market}${c.line !== undefined && !c.market.includes(String(c.line)) && !c.selection.includes(String(Math.abs(c.line))) ? ` ${c.line > 0 && !/total|over|under/i.test(c.market) ? "+" : ""}${c.line}` : ""}${c.period && (periodKey(c.period) !== "full" || SCOPE.test(c.period)) ? ` · ${periodText(c.period)}` : ""}${c.unit ? ` · ${c.unit}` : ""}${c.rule ? ` · ${c.rule}` : ""}`;
 /** V18.1: the one wagering decision every surface shows: a bet only when the board ranks one, otherwise NO BET. */
 export const finalVerdict = (b?: EventBet): "pick" | "no-pick" => (b?.best ? "pick" : "no-pick");
 export const TIER_LABEL: Record<Tier, string> = { "high-probability": "HIGH PROBABILITY", "best-value": "BEST VALUE", "no-bet": "NO BET" };

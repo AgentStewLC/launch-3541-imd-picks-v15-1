@@ -49,6 +49,8 @@ export type TopPick = {
   why: string[];
   /** V21: an original Swarm forecast copied verbatim (no site ranking); its stated tier and the event's stated risk. */
   canonical?: boolean; tierStated?: string; riskStated?: string; kind?: string;
+  /** V22.1: the delivered win / push / loss split of this outcome (draw no bet and other push markets), when stated. */
+  settle?: { win: number; push?: number; loss: number; halfWin?: number; halfLoss?: number };
   /** Plain cautions shown with the pick (no price, negative value, the Swarm's own reservation). */
   cautions: Caution[];
   score: number;
@@ -248,7 +250,7 @@ export function canonPicks(e: DocEvent): TopPick[] {
       confidence: conf.c, confidenceDerived: conf.derived, risk, riskWhy: stated ? [] : r0.why, qualifying: x.ev !== undefined && x.ev > 0,
       primary: x.rank === 1, winnerMarket: isWinnerMarket(x.market), prop: /player|prop/i.test(x.market),
       why: [...new Set([x.why, x.outcomeWhy].filter((w): w is string => !!w))], cautions, score: 0,
-      canonical: true, tierStated: x.tier, riskStated: c.overallRisk, kind: x.kind,
+      canonical: true, tierStated: x.tier, riskStated: c.overallRisk, kind: x.kind, settle: x.settle,
     };
   });
 }
@@ -355,6 +357,9 @@ export const pctText = (p: number) => `${(p * 100).toFixed(1)}%`;
 export const pickPct = (t: Tr, x: Pick<TopPick, "p" | "noP">) => (x.noP ? t("Probability not stated") : pctText(x.p));
 export const label = pickLabel;
 export const rankTitle = (t: Tr, r: number) => (r === 1 ? t("BEST PICK #1") : t("Alternative #{n}", { n: r }));
+/** V22.1: the confidence a pick shows: the Swarm's stated rating, or "Confidence not stated" when it was only derived. */
+export const confShown = (t: Tr, x: Pick<TopPick, "confidence" | "confidenceDerived" | "noP">) => (x.confidenceDerived && !x.noP ? t("Confidence not stated") : confText(t, x.confidence));
+export const confStated = (x: Pick<TopPick, "confidenceDerived" | "noP">) => !(x.confidenceDerived && !x.noP);
 export const confText = (t: Tr, c: Conf) => (c === "HIGH" ? t("HIGH confidence") : c === "MODERATE" ? t("MODERATE confidence") : t("LOW confidence"));
 export const riskWord = (t: Tr, r: Risk) => (r === "low" ? t("Low risk") : r === "moderate" ? t("Moderate risk") : t("High risk"));
 /** V19.2: an observation time as written in both formats ("2027-02-25 10:00 UTC"). */
@@ -364,9 +369,25 @@ export const oddsText = (t: Tr, x: TopPick) => (x.odds ? `${decText(x.odds.decim
   : x.untimed ? `${decText(x.untimed.decimal)} (${american(x.untimed.decimal)}) · ${x.untimed.book ?? t("bookmaker not stated")} · ${t("Recorded odds; observation time not stated")}` : t("Odds not recorded"));
 export const UNTIMED_NOTE = "Observation time not stated. Value not computed.";
 export const HISTORICAL_NOTE = "Outside the price window. Value not computed.";
-export const valueText = (t: Tr, x: TopPick) => (x.ev !== undefined && x.implied !== undefined ? t("Implied {i} · Value {ev}", { i: pctText(x.implied), ev: evText(x) }) : x.odds && x.valueNote ? t(x.valueNote) : x.historical ? t(HISTORICAL_NOTE) : x.untimed ? t(UNTIMED_NOTE) : t("Value not computed"));
+/**
+ * V22.1: a draw-no-bet selection. Its price breaks even on the share of non-draw outcomes, so the Swarm's unconditional
+ * win probability is never compared with 1 ÷ decimal; the conditional win share is shown only when the split is delivered.
+ */
+export const isDnb = (x: Pick<TopPick, "market" | "kind" | "selection">) => /draw[-_ ]?no[-_ ]?bet|\bdnb\b/i.test(`${x.kind ?? ""} ${x.market} ${x.selection}`);
+export function dnbParts(t: Tr, x: TopPick) {
+  const reg = /regulation|60 min/i.test(`${x.period ?? ""} ${x.market}`);
+  const s = x.settle, push = s?.push, cond = s && s.win + s.loss > 0 ? s.win / (s.win + s.loss) : undefined;
+  return {
+    win: t(reg ? "Win in regulation {p}" : "Win {p}", { p: pctText(x.p) }),
+    push: push !== undefined && push > 0 ? t("Draw refunds stake {p}", { p: pctText(push) }) : undefined,
+    breakEven: x.implied !== undefined ? t("Break-even among non-draw outcomes {p}", { p: pctText(x.implied) }) : undefined,
+    cond: cond !== undefined ? t("Swarm win share among non-draw outcomes {p}", { p: pctText(cond) }) : undefined,
+  };
+}
+export const valueText = (t: Tr, x: TopPick) => (isDnb(x) && x.ev !== undefined && x.implied !== undefined ? `${dnbParts(t, x).breakEven} · ${t("Value {ev}", { ev: evText(x) })}`
+  : x.ev !== undefined && x.implied !== undefined ? t("Implied {i} · Value {ev}", { i: pctText(x.implied), ev: evText(x) }) : x.odds && x.valueNote ? t(x.valueNote) : x.historical ? t(HISTORICAL_NOTE) : x.untimed ? t(UNTIMED_NOTE) : t("Value not computed"));
 export const confNote = (t: Tr, x: TopPick) => (x.statedConfidence ? t("Shown as LOW confidence because the evidence is limited (the Swarm stated {c})", { c: x.statedConfidence })
-  : x.noP ? t("LOW confidence: the Swarm stated no probability") : x.confidenceDerived ? t("Confidence derived from the stated probability") : t("Confidence stated by the Swarm"));
+  : x.noP ? t("LOW confidence: the Swarm stated no probability") : x.confidenceDerived ? t("Confidence not stated by the Swarm") : t("Confidence stated by the Swarm"));
 const RISK_WHY: Record<string, string> = {
   "probability below 40%": "probability below 40%", "probability below 60%": "probability below 60%", "wide probability range": "wide probability range",
   "moderate probability range": "moderate probability range", "low confidence": "low confidence", "confidence not stated": "confidence not stated",
@@ -377,7 +398,10 @@ export const riskText = (t: Tr, x: TopPick) => `${riskWord(t, x.risk)}${x.riskWh
 export const reasonText = (t: Tr, x: TopPick): string[] => (x.why.length ? x.why : [t("The report gives no reason for this pick")]);
 /** V19.1: the site's ranking calculation and cautions for the pick (never presented as the Swarm's reasons). */
 export function calcText(t: Tr, x: TopPick, ev: EventPicks): string[] {
-  const lead = x.noP ? t("The Swarm gives no probability for this pick; it is its stated primary selection.") : x.odds && x.ev !== undefined
+  const d = isDnb(x) && !x.noP && x.odds && x.ev !== undefined ? dnbParts(t, x) : undefined;
+  const lead = x.noP ? t("The Swarm gives no probability for this pick; it is its stated primary selection.")
+    : d ? `${[d.win, d.push, d.breakEven ? `${d.breakEven} (${t("odds {d} at {b}", { d: decText(x.odds!.decimal)!, b: x.odds!.book })})` : undefined, d.cond].filter(Boolean).join(" · ")}. ${t("Expected value {ev}.", { ev: evText(x) })}`
+    : x.odds && x.ev !== undefined
     ? t("The Swarm estimates {p} against {i} implied by odds of {d} at {b}: expected value {ev}.", { p: pctText(x.p), i: pctText(x.implied!), d: decText(x.odds.decimal)!, b: x.odds.book, ev: evText(x) })
     : t("The Swarm estimates a {p} chance this pick wins.", { p: pctText(x.p) });
   const rankLine = x.canonical ? (x.rank === 1 ? t("The Swarm's original primary forecast, chosen from {n} outcomes across {m} markets.", { n: ev.outcomes, m: ev.markets }) : t("The Swarm's original alternative #{n}.", { n: x.rank })) : x.rank === 1 ? t("Strongest of {n} outcomes the Swarm estimated across {m} markets.", { n: ev.outcomes, m: ev.markets }) : undefined;

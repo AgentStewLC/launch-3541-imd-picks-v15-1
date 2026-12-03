@@ -1456,3 +1456,41 @@ Limitations:
 - Quarter lines settle as Manual, not half-won or half-lost: the Settlement format has no half states.
 - 14 events with 84-character names, all in one long-named league, plus a follow-up of 200+ characters can still exceed 6,999. Checkout keeps the cap and asks the customer to remove an event.
 - This job does not publish. The publisher pins the committed dist/ to the existing preview name after the job, so the hosted preview was not opened from here. Real payment testing is out of scope.
+
+## V22.1 revision (2026-12-03): twelve reviewer findings on the Swarm report
+
+Preview/source only. Nothing was deployed or published; no payment, settlement, contract, wallet, pricing, balance or
+transaction-history file was touched (`git diff --stat` lists only the report files below, tests, docs and `dist/`).
+
+Changed files and why:
+
+- `web/src/reasons.ts`: five reasons take the event's labelled notes first (verified baseline / "Statistics and form"
+  for reason 1, matchup notes for 2, goaltending/tactics for 3, availability/injuries for 4); reviewer challenges,
+  "Stage n" notes, price-history and method commentary never fill reasons 1–4. `summaryHead` (Best-supported option /
+  Evidence is limited for this event) is shared by the web summary and both PDF tables. `altRisk` now gives the
+  selection's own delivered losing condition, else its push/regulation settlement rule, else "The Swarm did not state a
+  risk specific to this selection."
+- `web/src/toppicks.ts`: draw-no-bet wording (win in regulation, draw refunds stake, break-even among non-draw outcomes,
+  conditional win share only when the split is delivered); `confShown` prints "Confidence not stated" for derived values.
+- `web/src/bestbet.ts`: the shared pick label keeps a period that states settlement scope
+  ("Full game, including overtime and shootout").
+- `web/src/reportdoc.ts`: declared alternatives repeating an earlier wager (market, selection, line, period, settlement)
+  are dropped before up to two are taken; the delivered settle split travels with each canonical pick.
+- `web/src/toppicksboard.tsx`, `web/src/styles.css`: "Your forecasts at a glance" is a collapsed panel above the event
+  cards; weak-evidence rows lead with the best-supported option; confidence badges distinguish stated vs not stated;
+  the DNB pick is not charted against 1 ÷ odds; the picks board lost its extra framed surface.
+- `web/src/reportpdf.ts`, `web/src/recoveredpage.tsx`, `web/src/pages.tsx`: the Full Research PDF draws the same event
+  banner, pick cards and five reasons as Download PDF before the original Markdown; the concise PDF branch runs only when
+  the page offers a Full Research PDF (`fullPdf`), so the recovered report keeps its complete event content; the event
+  banner is reserved together with the measured leading pick card (or its first 360 px when the card spans pages).
+
+Checks run (actual results):
+
+- `npm run build` (tsc --noEmit + vite build): passed.
+- `node --test tests/*.test.mjs`: 272 tests, 236 pass, 35 fail. The same 35 fail on the untouched tree (checked with
+  `git stash`; historical brief-version and dist-fingerprint assertions from earlier rounds); no new failure. New file
+  `web/tests/v221-revision.test.mjs` (8 tests, one per finding group) and the updated `v22-report.test.mjs` pass.
+- Not performed: the design-critic taste probe and any rendered browser/PDF check. Playwright's installable release
+  needs Chromium build 1255; only build 1248 is cached on this machine and browser downloads were not done, so the
+  probe printed a launch error. PDF page counts, page-break placement and mobile y-positions were therefore not
+  measured here; the PDF changes are covered by source-level assertions only.

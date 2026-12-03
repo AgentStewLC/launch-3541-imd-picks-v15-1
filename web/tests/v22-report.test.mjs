@@ -18,7 +18,8 @@ const t = (s, v) => m.tr(s, v);
 const json = readFileSync(join(here, "fixtures/job-0189caff/report.json"), "utf8"), md = readFileSync(join(here, "fixtures/job-0189caff/report.md"), "utf8");
 const doc = m.buildDoc(md, [], { v3: m.bundlesFromText(json)[0], deliveredAtMs: Date.parse("2026-12-02T22:40:00Z") });
 const s = m.reportPicks(doc);
-const swarmText = (e) => [...e.topics.momentum, ...e.findings, ...e.topics.support, ...e.topics.against, ...e.topics.injuries, ...e.topics.risks].join("\n");
+// V22.1: the event's labelled notes (verified baseline, availability, goaltending) are delivered text as well.
+const swarmText = (e) => [...e.topics.momentum, ...e.findings, ...e.topics.support, ...e.topics.against, ...e.topics.injuries, ...e.topics.risks, ...e.notes.map((n) => n.text)].join("\n");
 
 test("every analysed event of job 0189caff has one best pick and exactly five numbered reasons", () => {
   const ok = s.events.filter((x) => x.status === "ok");
@@ -45,7 +46,7 @@ test("reasons 1-4 are only the Swarm's own sentences or say 'not stated'; reason
     const best = x.picks[0], v = rs[4].lines.join(" ");
     if (!best.noP) assert.ok(v.includes(`${(best.p * 100).toFixed(1)}%`), "Swarm probability restated");
     if (best.odds) assert.ok(v.includes(String(best.odds.book)), "recorded bookmaker restated");
-    assert.match(v, /how strong the evidence is, not the chance of winning/, "confidence distinguished from probability");
+    assert.match(v, /how strong the evidence is, not the chance of winning|Confidence not stated by the Swarm/, "confidence distinguished from probability");
     assert.match(v, /Main risk: /);
   }
 });
@@ -59,8 +60,11 @@ test("St. Louis: both alternatives state how they differ from the best pick (mar
     const gap = (Math.round(Math.abs(a.p - best.p) * 1000) / 10).toFixed(1);
     assert.ok(d.some((l) => l.startsWith(`${gap} percentage points`)), `probability gap ${gap}`);
     if (a.odds && best.odds) assert.ok(d.some((l) => /^Pays (more|less): odds /.test(l)));
-    assert.match(m.altRisk(t, a), /risk/i);
   }
+  // V22.1: each alternative's main risk is its own delivered losing condition, not a repeated risk class.
+  assert.match(m.altRisk(t, a2), /regulation draw/i);
+  assert.match(m.altRisk(t, a3), /tied 60-minute score loses/i);
+  assert.notEqual(m.altRisk(t, a2), m.altRisk(t, a3));
   assert.equal(m.altShortfall(t, x), undefined, "two alternatives: no shortfall note");
 });
 

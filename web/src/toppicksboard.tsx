@@ -8,14 +8,16 @@ import { useT } from "./i18n";
 import { timeFmt } from "./games";
 import { colorOf } from "./reportdash";
 import type { SwarmMeta } from "./reportdoc";
-import { BEST_SUPPORTED, FIVE_HEAD, LEGEND, LIMITED_HEAD, LIMITED_NO_PICK, LIMITED_WITH_PICK, altDiff, altRisk, altShortfall, fiveReasons } from "./reasons";
-import { CANON_RULE, RANK_RULE, MARKET_GROUPS, MARKET_GROUP_LABEL, evText, marketGroup, signed, calcText, confNote, confText, label, oddsText, pctText, pickPct, rankTitle, reasonText, riskText, riskWord, valueText, type Conf, type EventPicks, type PicksSummary, type TopPick } from "./toppicks";
+import { BEST_SUPPORTED, FIVE_HEAD, LEGEND, LIMITED_HEAD, LIMITED_NO_PICK, LIMITED_WITH_PICK, altDiff, altRisk, altShortfall, fiveReasons, summaryHead } from "./reasons";
+import { CANON_RULE, RANK_RULE, MARKET_GROUPS, MARKET_GROUP_LABEL, evText, marketGroup, signed, calcText, confNote, confShown, confStated, confText, isDnb, label, oddsText, pctText, pickPct, rankTitle, reasonText, riskText, riskWord, valueText, type Conf, type EventPicks, type PicksSummary, type TopPick } from "./toppicks";
 
 const when = (s?: string) => (!s ? "" : Number.isNaN(Date.parse(s)) ? s : timeFmt(s));
 const confCls = (c: Conf) => `conf-${c.toLowerCase()}`;
 
-export function ConfBadge({ c }: { c: Conf }) {
+/** V22.1: the Swarm's stated confidence rating; a value the site only derived reads "Confidence not stated". */
+export function ConfBadge({ c, x }: { c: Conf; x?: Pick<TopPick, "confidenceDerived" | "noP" | "confidence"> }) {
   const t = useT();
+  if (x && !confStated(x)) return <span className="cbadge conf-none">{confShown(t, x)}</span>;
   return <span className={`cbadge ${confCls(c)}`}>{confText(t, c)}</span>;
 }
 
@@ -28,7 +30,7 @@ function Hero({ x, ev, title }: { x: TopPick; ev: EventPicks; title?: string }) 
       <div className="pk-main">
         <p className="pk-rank"><span className="pk-flag">{title ?? rankTitle(t, 1)}</span></p>
         <p className="pk-label">{label(x)}</p>
-        <div className="pk-badges"><ConfBadge c={x.confidence} /><span className={`risk risk-${x.risk}`}>{x.riskStated ? `${t("Risk")}: ${x.riskStated}` : riskWord(t, x.risk)}</span><VerdictChip e={ev.e} />{x.tierStated && <span className="tchip">{x.tierStated.replace(/-/g, " ").toUpperCase()}</span>}</div>
+        <div className="pk-badges"><ConfBadge c={x.confidence} x={x} /><span className={`risk risk-${x.risk}`}>{x.riskStated ? `${t("Risk")}: ${x.riskStated}` : riskWord(t, x.risk)}</span><VerdictChip e={ev.e} />{x.tierStated && <span className="tchip">{x.tierStated.replace(/-/g, " ").toUpperCase()}</span>}</div>
         <Compare x={x} />
       </div>
       <dl className="pk-fig">
@@ -60,7 +62,7 @@ function Alt({ x, ev, color, best }: { x: TopPick; ev: EventPicks; color: string
         <span className="pk-alt-p num">{pctText(x.p)}</span>
       </div>
       <div className="pbar" role="img" aria-label={t("Estimated winning probability {p}", { p: pctText(x.p) })} style={{ "--c": color, "--p": x.p } as CSSProperties}><span className="pbar-fill" /></div>
-      <p className="fine num">{oddsText(t, x)} · {valueText(t, x)} · <ConfBadge c={x.confidence} /> · <span className={`risk risk-${x.risk}`}>{riskWord(t, x.risk)}</span></p>
+      <p className="fine num">{oddsText(t, x)} · {valueText(t, x)} · <ConfBadge c={x.confidence} x={x} /> · <span className={`risk risk-${x.risk}`}>{riskWord(t, x.risk)}</span></p>
       <p className="pk-alt-h">{t("Why it is worth considering")}</p>
       <ul className={`pk-alt-why${x.why.length ? "" : " muted"}`}>{reasonText(t, x).map((w, i) => <li key={i}>{w}</li>)}</ul>
       {diff.length > 0 && <><p className="pk-alt-h">{t("How it differs from the best pick")}</p>
@@ -146,7 +148,8 @@ export function VerdictChip({ e }: { e: EventPicks["e"] }) {
 /** V21: the Swarm's probability next to the bookmaker's implied probability (1 ÷ decimal), only when a price exists. */
 export function Compare({ x }: { x: TopPick }) {
   const t = useT();
-  if (x.noP || x.implied === undefined) return null;
+  // V22.1: a draw-no-bet price breaks even on non-draw outcomes only, so it is not charted against the unconditional win.
+  if (x.noP || x.implied === undefined || isDnb(x)) return null;
   const rows: [string, number, string][] = [[t("Swarm"), x.p, "cmp-swarm"], [t("Bookmaker implied"), x.implied, "cmp-book"]];
   return (
     <div className="cmp" role="group" aria-label={t("Swarm versus bookmaker probability")}>
@@ -161,24 +164,26 @@ function Summary({ s, warning }: { s: PicksSummary; warning?: string }) {
   const rows = s.events.filter((x) => x.status !== "undelivered");
   if (!rows.length) return null;
   return (
-    <section className="xsum" aria-labelledby="xsum-h">
-      <h2 id="xsum-h">{t("Your forecasts at a glance")}</h2>
+    <details className="rpanel xsum">
+      <summary><span>{t("Your forecasts at a glance")}</span><span className="fine num">{t("{n} events", { n: rows.length })}</span></summary>
+      <div className="rpanel-body">
       <ol className="xsum-list">
-        {rows.map((x) => { const p = x.picks[0]; if (x.noBet || !p) return (
+        {rows.map((x) => { const p = x.picks[0], head = summaryHead(t, x); if (!p) return (
           <li key={x.e.n}>
             <span className="bb-rank num" aria-hidden="true">{x.rank ?? "–"}</span>
-            <div className="xsum-t"><p className="strong">{t("NO BET")}</p><p className="fine">{x.e.label}{x.e.start ? ` · ${when(x.e.start)}` : ""}</p></div>
+            <div className="xsum-t"><p className="strong">{head}</p><p className="fine">{x.e.label}{x.e.start ? ` · ${when(x.e.start)}` : ""}</p></div>
             <div className="xsum-f num"><span className="fine">{x.noBet?.reason ?? t("The Swarm found insufficient evidence for a primary forecast on this event.")}</span><span className="xsum-b"><VerdictChip e={x.e} /></span></div>
           </li>);
           return (
           <li key={x.e.n}>
             <span className="bb-rank num" aria-hidden="true">{x.rank ?? "–"}</span>
-            <div className="xsum-t"><p className="strong">{label(p)}</p><p className="fine">{x.e.label}{x.e.start ? ` · ${when(x.e.start)}` : ""}</p></div>
-            <div className="xsum-f num"><span className="xsum-p">{pickPct(t, p)}</span><span className="fine">{p.odds ? oddsText(t, p) : t("Odds not recorded")}{p.ev !== undefined ? ` · EV ${evText(p)}` : ""}</span><span className="xsum-b"><ConfBadge c={p.confidence} /><VerdictChip e={x.e} /></span></div>
+            <div className="xsum-t">{x.noBet && <p className="fine">{head}</p>}<p className="strong">{label(p)}</p><p className="fine">{x.e.label}{x.e.start ? ` · ${when(x.e.start)}` : ""}</p>{x.noBet && <p className="fine">{t(LIMITED_HEAD)}{x.noBet.reason ? ` · ${x.noBet.reason}` : ""}</p>}</div>
+            <div className="xsum-f num"><span className="xsum-p">{pickPct(t, p)}</span><span className="fine">{p.odds ? oddsText(t, p) : t("Odds not recorded")}{p.ev !== undefined ? ` · EV ${evText(p)}` : ""}</span><span className="xsum-b"><ConfBadge c={p.confidence} x={p} /><VerdictChip e={x.e} /></span></div>
           </li>); })}
       </ol>
       <p className="fine xsum-lim">{warning ? <><span className="strong">{t("Swarm warning")}:</span> {warning} </> : null}{t("Probabilities are the Swarm's estimates, not certainties. No pick is guaranteed and losses are possible.")}</p>
-    </section>
+      </div>
+    </details>
   );
 }
 
@@ -268,7 +273,7 @@ export function CardPicks({ x }: { x?: EventPicks }) {
         <span className="fine">{rankTitle(t, p.rank)}</span>
         <span className="strong">{label(p)}</span>
         <span className="num pk-card-p">{pickPct(t, p)}</span>
-        <span className="fine num pk-card-m">{oddsText(t, p)} · <ConfBadge c={p.confidence} /> · <span className={`risk risk-${p.risk}`}>{riskWord(t, p.risk)}</span></span>
+        <span className="fine num pk-card-m">{oddsText(t, p)} · <ConfBadge c={p.confidence} x={p} /> · <span className={`risk risk-${p.risk}`}>{riskWord(t, p.risk)}</span></span>
       </li>)}
     </ol>
   );

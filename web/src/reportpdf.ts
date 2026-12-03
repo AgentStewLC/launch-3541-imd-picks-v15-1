@@ -10,14 +10,14 @@ import { alternatives, american, customerNote, decText, marketLabel, methodText,
 import { combine, condText, jointBounds, winningCondition } from "./conditions";
 import { colorOf, eventMeta, evText, lineCell, marketText, specRest, sportOf } from "./reportdash";
 import { V38_KEYS } from "./i18n-ui/v38";
-import { CANON_RULE, evText as pickEv, RANK_RULE, HISTORICAL_NOTE, primaryQuote, utcText, isStamp, calcText, confNote, confText, label as pickText, oddsText, pctText, pickPct, rankTitle, reasonText, reportPicks, riskText, riskWord, valueText, type Conf, type EventPicks, type PicksSummary, type TopPick } from "./toppicks";
+import { CANON_RULE, evText as pickEv, RANK_RULE, HISTORICAL_NOTE, primaryQuote, utcText, isStamp, calcText, confNote, confShown, confStated, confText, label as pickText, oddsText, pctText, pickPct, rankTitle, reasonText, reportPicks, riskText, riskWord, valueText, type Conf, type EventPicks, type PicksSummary, type TopPick } from "./toppicks";
 import type { Risk } from "./bestbet";
 import { V32_KEYS } from "./i18n-ui/v32";
 import { V33_KEYS } from "./i18n-ui/v33";
 import { V36_KEYS } from "./i18n-ui/v36";
 import { V37_KEYS } from "./i18n-ui/v37";
 import { verdictOf, type FinalVerdict } from "./verdict";
-import { BEST_SUPPORTED, FIVE_HEAD, LEGEND, LIMITED_HEAD, LIMITED_NO_PICK, LIMITED_WITH_PICK, altDiff, altRisk, altShortfall, fiveReasons } from "./reasons";
+import { BEST_SUPPORTED, FIVE_HEAD, LEGEND, LIMITED_HEAD, LIMITED_NO_PICK, LIMITED_WITH_PICK, altDiff, altRisk, altShortfall, fiveReasons, summaryHead } from "./reasons";
 import { V40_KEYS } from "./i18n-ui/v40";
 
 const W = 1190, H = 1684, M = 64, PW = 595.28, PH = 841.89, FOOT = 70;
@@ -188,9 +188,9 @@ function mdTable(pg: Pager, head: string[], rows: string[][], color: string) {
 const priceRows = (list: Price[]) => list.map((p) => [`${mlab(p)}\n${specRest(tr, p)}`, p.outcome, p.probability !== undefined ? pct(p.probability, 1) : "–", p.book ? `${p.book}${isStamp(p.at) ? `\n${utcText(p.at!)}` : ""}` : "–", decText(p.decimal) ?? "–", american(p.decimal) ?? "–", p.implied !== undefined ? pct(p.implied, 1) : "–", evText(p.ev)]);
 const PRICE_HEAD = () => [tr("Market"), tr("Outcome"), tr("Swarm"), tr("Bookmaker"), tr("Decimal"), tr("American"), tr("Implied"), tr("Value")];
 
-function eventBlock(pg: Pager, e: DocEvent, league?: string, startIso?: string, unc?: boolean, gaps?: string[], wide: Link[] = [], picks?: EventPicks, cutoff?: string, preliminary?: boolean) {
-  const x = pg.x, color = colorOf(league), pq = primaryQuote(e, cutoff), price = pq.price, hist = pq.historical;
-  pg.need(470);
+/** The event's card header in the sport colour (sport and competition, date, event name). */
+function eventBanner(pg: Pager, e: DocEvent, league: string | undefined, startIso: string | undefined, color: string, picks?: EventPicks) {
+  const x = pg.x;
   // Card header in the sport colour: event information (sport, competition, teams, date). V20: the league line and the
   // event name wrap onto as many lines as they need; nothing is cut with an ellipsis.
   // V20.1: the same fields as the online card: sport and competition ("Tennis · WTA 125"), then the date.
@@ -198,17 +198,28 @@ function eventBlock(pg: Pager, e: DocEvent, league?: string, startIso?: string, 
   x.font = font(600, 17); const ml = meta ? wrap(x, meta, W - 2 * M - 120) : [];
   x.font = font(700, 30); const tl = wrap(x, e.label, W - 2 * M - 120);
   const hh = Math.max(112, 28 + ml.length * 24 + tl.length * 38 + 14);
+  // V22.1: the banner is reserved together with the leading pick (or, for a pick spanning pages, its first lines), so an
+  // event title never ends a page alone.
+  const lead = picks?.picks[0] ? pickLayout(pg, picks.picks[0], picks, picks.noBet ? { title: tr(BEST_SUPPORTED), lead: true } : {}).h + (picks.noBet ? 170 : 0) : picks?.noBet ? 170 : 0;
+  const room = H - FOOT - 10 - (56 + 36) - hh - 22;
+  pg.need(picks && (picks.picks.length || picks.noBet) ? hh + 22 + (lead > room ? Math.min(LEAD_MIN, lead) : lead) : 470);
   const top = pg.y; x.fillStyle = CARD; x.fillRect(M, top, W - 2 * M, hh); x.fillStyle = color + "2E"; x.fillRect(M, top, W - 2 * M, hh); x.fillStyle = color; x.fillRect(M, top, 10, hh);
   x.beginPath(); x.arc(M + 52, top + 56, 24, 0, 7); x.fill(); x.fillStyle = NAVY; x.font = font(700, 22); x.textAlign = "center"; x.fillText(String(e.n), M + 52, top + 64); x.textAlign = "left";
   x.fillStyle = MUTED; x.font = font(600, 17); ml.forEach((l, i) => x.fillText(l, M + 96, top + 38 + i * 24));
   x.fillStyle = INK; x.font = font(700, 30); tl.forEach((l, i) => x.fillText(l, M + 96, top + 38 + ml.length * 24 + 12 + i * 38));
   pg.y = top + hh + 22;
+}
+function eventBlock(pg: Pager, e: DocEvent, league?: string, startIso?: string, unc?: boolean, gaps?: string[], wide: Link[] = [], picks?: EventPicks, cutoff?: string, preliminary?: boolean, fullPdf = true) {
+  const x = pg.x, color = colorOf(league), pq = primaryQuote(e, cutoff), price = pq.price, hist = pq.historical;
+  eventBanner(pg, e, league, startIso, color, picks);
   // V19: BEST PICK #1 and the ranked alternatives first, drawn from the same reportPicks result as the web report.
   if (picks) drawPicks(pg, picks, color);
   if (picks && (picks.picks.length || picks.noBet)) drawReasons(pg, picks, color);
   // V21.1: the Premium PDF is concise whenever the Swarm's forecasts are drawn above: verdict, decision factors, risks
   // and key sources only. Full research blocks, market tables, coverage and methodology belong to the Full Research PDF.
-  if (picks && (picks.picks.length || picks.noBet)) {
+  // V22.1: only when the page also offers the Full Research PDF; otherwise (recovered reports) the complete event
+  // content below follows the recommendation blocks, as before.
+  if (picks && (picks.picks.length || picks.noBet) && fullPdf) {
     drawVerdict(pg, verdictOf(tr, picks, { preliminary }), color);
     const top = (xs: string[], n: number) => [...new Set(xs.map((s) => s.trim()).filter(Boolean))].slice(0, n);
     const sup = top(e.topics.support, 4), ag = top(e.topics.against, 3), rk = top(e.topics.risks, 4);
@@ -390,7 +401,8 @@ export const sharePdf = (f: PdfFile) => navigator.share({ files: [new File([f.bl
 /** Builds the PDF of exactly the report the page shows; returns the file (the caller saves, opens or shares it). */
 export async function downloadReportPdf(doc: ReportDoc, o: { fileName: string; requestId: string; title: string; verify: string; leagues: (string | undefined)[]; starts: (string | undefined)[]; langNote?: string;
   /** V20.1: the follow-up answer the page shows under Verification and downloads. */ followUp?: string;
-  /** V20.1: recovered research whose verification stage did not run. */ preliminary?: boolean }) {
+  /** V20.1: recovered research whose verification stage did not run. */ preliminary?: boolean;
+  /** V22.1: false when the page offers no Full Research PDF: this PDF then keeps the complete event content. */ fullPdf?: boolean }) {
   await loadPdfFonts([JSON.stringify(doc), o.title, o.verify, o.langNote ?? "", o.followUp ?? "", ...o.starts.map((s) => (s && !Number.isNaN(Date.parse(s)) ? timeFmt(s) : "")),
     ...["Research, not advice. No result is guaranteed. 18+ only.", "In English", "In English: the report has no translation of this text", "Wager supported", "Lean only", "No wager", "Primary Swarm prediction", "Market", "Selection", "Line", "Period", "Rule", "How it wins", "Alternative predictions", "Game markets", "Sources", "Page {n} of {m}", "not stated", "No line", "Outcome", "Swarm", "Verdict", "Event", "Bookmaker", "Implied", "Value", "Confidence", "Why the Swarm chose this", "Risks and uncertainty", "Bookmaker odds unavailable", "Uncalibrated estimate", "Download PDF", "Best bets ranked", "Best bet", "Odds", "Expected value", "Risk", "HIGH PROBABILITY", "BEST VALUE", "NO BET", "Low risk", "Moderate risk", "High risk", "Important warnings", "Risk mix", "{n} markets analysed", "Most probable winner", "Answer to the follow-up question", "Probability not stated", ...V32_KEYS, ...V33_KEYS, ...V36_KEYS, ...V37_KEYS, ...V40_KEYS].map((k) => tr(k, { n: 1, m: 2 }))].join(" "));
   const title = doc.title ?? o.title;
@@ -433,9 +445,9 @@ export async function downloadReportPdf(doc: ReportDoc, o: { fileName: string; r
   }
   // V18: best bets ranked strongest first, HIGH PROBABILITY / BEST VALUE / NO BET, with the warnings (same rules as the page).
   warnings(pg, pk);
-  doc.events.forEach((e, i) => { if (i === 0) pg.y += 10; eventBlock(pg, e, e.league ?? o.leagues[i], e.start ?? o.starts[i], doc.uncalibrated, doc.gaps, doc.sources, picksOf(e), doc.cutoff, o.preliminary); });
+  doc.events.forEach((e, i) => { if (i === 0) pg.y += 10; eventBlock(pg, e, e.league ?? o.leagues[i], e.start ?? o.starts[i], doc.uncalibrated, doc.gaps, doc.sources, picksOf(e), doc.cutoff, o.preliminary, o.fullPdf !== false); });
   // V19.1: the report-wide research method and closing analysis, the same text as the web panel (methodText).
-  const method = methodText(doc), concise = pk.events.some((x) => !!x.e.canon);
+  const method = methodText(doc), concise = pk.events.some((x) => !!x.e.canon) && o.fullPdf !== false;
   if (method && !concise) { pg.need(160); pg.heading(tr("How the Swarm researched this report"), INK); markdownBlocks(pg, method); }
   if (doc.disclaimer) pg.text(doc.disclaimer, { size: 16, color: MUTED });
   return finishPdf(pg, title, o.fileName);
@@ -452,7 +464,7 @@ function followUp(pg: Pager, text?: string) {
  */
 export async function downloadTextPdf(md: string, o: { fileName: string; requestId: string; title: string; verify: string; langNote?: string; followUp?: string;
   /** V21.1: the canonical forecasts (the same reportPicks result as the web report and Premium PDF), printed before the research. */ summary?: PicksSummary }) {
-  await loadPdfFonts([md, o.title, o.verify, o.langNote ?? "", o.followUp ?? "", JSON.stringify(o.summary?.events.map((x) => [x.e.label, x.noBet, x.picks.map((p) => [p.market, p.selection, p.why])]) ?? ""), ...V38_KEYS.map((k) => tr(k, { n: 1, m: 2, a: 1, p: 1 })), ...["Research, not advice. No result is guaranteed. 18+ only.", "Page {n}", "Original report (verified text)", "Answer to the follow-up question", "Swarm report"].map((k) => tr(k, { n: 1 }))].join(" "));
+  await loadPdfFonts([md, o.title, o.verify, o.langNote ?? "", o.followUp ?? "", JSON.stringify(o.summary?.events.map((x) => [x.e.label, x.noBet, x.picks.map((p) => [p.market, p.selection, p.why]), x.e.notes, x.e.topics]) ?? ""), ...V38_KEYS.map((k) => tr(k, { n: 1, m: 2, a: 1, p: 1 })), ...["Research, not advice. No result is guaranteed. 18+ only.", "Page {n}", "Original report (verified text)", "Answer to the follow-up question", "Swarm report"].map((k) => tr(k, { n: 1 }))].join(" "));
   const pg = new Pager(o.title, `${tr("Research, not advice. No result is guaranteed. 18+ only.")} · ${o.requestId.slice(0, 14)}…`), x = pg.x;
   x.font = font(700, 40); const tls = wrap(x, o.title, W - 2 * M);
   const band = 168 + (tls.length - 1) * 50 + 30 + 28 + 22;
@@ -468,7 +480,15 @@ export async function downloadTextPdf(md: string, o: { fileName: string; request
   if (o.summary?.events.length) {
     pg.heading(tr("Your forecasts at a glance"), INK);
     forecastTable(pg, o.summary);
-    for (const x of o.summary.events) { const v = verdictOf(tr, x); if (v) { pg.text(`${x.e.label}: ${v.pick}`, { size: 17, weight: 700, gap: 0 }); pg.text(v.figures, { size: 16, color: MUTED, gap: 8 }); for (const n of v.notes.slice(0, -1)) pg.text(n, { size: 15, color: AMBER, gap: 4 }); } }
+    // V22.1: each event's best pick, alternatives (with how they differ and their main risk) and five reasons, drawn by
+    // the same renderer as Download PDF, before the original research.
+    for (const x of o.summary.events) {
+      if (!x.picks.length && !x.noBet) continue;
+      const color = colorOf(x.e.league);
+      eventBanner(pg, x.e, x.e.league, x.e.start, color, x);
+      drawPicks(pg, x, color);
+      drawReasons(pg, x, color);
+    }
     pg.text(tr(CANON_RULE), { size: 15, color: MUTED, gap: 14 });
     pg.heading(tr("Full Research PDF"), INK);
   }
@@ -499,8 +519,11 @@ export function picksRows(s: PicksSummary) {
     head: ["#", tr("Event"), tr("BEST PICK #1"), tr("Winning probability"), tr("Odds"), tr("Expected value"), tr("Confidence"), tr("Swarm verdict")],
     // V21.1: one canonical row per event for both PDFs: the original primary, its odds, EV at the report's precision,
     // confidence and the Swarm's own event verdict (NO BET shown as the decision, with the original forecast underneath).
-    rows: s.events.map((x) => { const b = x.noBet ? undefined : x.picks[0]; const v = x.noBet ? tr("NO BET") : verdictWord(x);
-      return [x.rank ? String(x.rank) : "–", `${x.e.label}${x.e.league ? `\n${x.e.league}` : ""}`, x.noBet ? `${tr("NO BET")}${x.noBet.reason ? `\n${x.noBet.reason}` : ""}` : b ? pickText(b) : x.gap ? tr("Original forecast could not be recovered") : tr("Analysis unavailable"), b ? pickPct(tr, b) : "–", b ? oddsText(tr, b) : "–", b?.ev !== undefined ? pickEv(b) : "–", b ? confText(tr, b.confidence) : "–", v]; }),
+    // V22.1: weak evidence leads with the best-supported option (or "Evidence is limited for this event"), with the
+    // limitation and the Swarm's stated verdict underneath; never a NO BET headline (summaryHead, same as online).
+    rows: s.events.map((x) => { const b = x.picks[0]; const v = x.noBet ? tr("NO BET") : verdictWord(x);
+      const lim = x.noBet ? `\n${x.noBet.reason ?? tr("The Swarm found insufficient evidence for a primary forecast on this event.")}` : "";
+      return [x.rank ? String(x.rank) : "–", `${x.e.label}${x.e.league ? `\n${x.e.league}` : ""}`, x.noBet ? `${summaryHead(tr, x)}${b ? `\n${pickText(b)}` : ""}${lim}` : b ? pickText(b) : x.gap ? tr("Original forecast could not be recovered") : tr("Analysis unavailable"), b ? pickPct(tr, b) : "–", b ? oddsText(tr, b) : "–", b?.ev !== undefined ? pickEv(b) : "–", b ? confShown(tr, b) : "–", v]; }),
   };
 }
 /** V19: a bar chart of every event's three picks (BEST PICK #1 thick, alternatives thin), in the sport colour. */
@@ -530,7 +553,9 @@ function probabilityChart(pg: Pager, s: PicksSummary) {
  * the Swarm's reasons, the ranking calculation, the source line and padding), so the tint holds every line. A card taller
  * than a page continues with its tint and repeats the event and rank labels. Text on tints is INK (contrast).
  */
-function drawPick(pg: Pager, p: TopPick, ev: EventPicks, color: string, o: { title?: string; lead?: boolean; vs?: TopPick } = {}) {
+type PickOpts = { title?: string; lead?: boolean; vs?: TopPick };
+/** V22.1: a pick card's measured layout; the event banner uses its height to keep the banner with its leading pick. */
+function pickLayout(pg: Pager, p: TopPick, ev: EventPicks, o: PickOpts = {}) {
   const x = pg.x, best = o.lead ?? p.rank === 1, title = o.title ?? rankTitle(tr, p.rank), cc = CC[p.confidence], bottom = H - FOOT - 10;
   const pad = 18, ring = best ? 62 : 0, tx = M + pad + (best ? ring * 2 + 24 : 0), tw = W - M - pad - tx;
   const lh = (size: number) => Math.round(size * 1.45);
@@ -551,8 +576,14 @@ function drawPick(pg: Pager, p: TopPick, ev: EventPicks, color: string, o: { tit
     + tall(tr("Ranking calculation"), 17, 700, tw, 2) + calc.reduce((n, w) => n + tall(w, 17, 400, tw - 18, 2), 0)
     + (src ? tall(src, 15, 400, tw, 2) : 0) + pad;
   const h = best ? Math.max(h0, pad + ring * 2 + 12 + pad) : h0;
+  return { x, best, title, cc, bottom, pad, ring, tx, tw, lh, reasons, calc, fig, riskLine, srcUrl, src, labelW, whyH, diff, diffH, riskAlt, h };
+}
+/** V22.1: the least of a page-spanning pick kept on the banner's page: its title, selection, badges and figures. */
+const LEAD_MIN = 360;
+function drawPick(pg: Pager, p: TopPick, ev: EventPicks, color: string, o: PickOpts = {}) {
+  const { x, best, title, cc, bottom, pad, ring, tx, tw, lh, reasons, calc, fig, riskLine, srcUrl, src, labelW, whyH, diff, diffH, riskAlt, h } = pickLayout(pg, p, ev, o);
   const usable = bottom - (56 + 36);
-  if (pg.y + Math.min(h, usable) > bottom) pg.next();
+  if (pg.y + (h > usable ? Math.min(LEAD_MIN, h) : h) > bottom) pg.next();
   const top = pg.y, page0 = pg.page;
   const tint = (y: number, hh: number) => { x.fillStyle = CARD; x.fillRect(M, y, W - 2 * M, hh); if (best) { x.fillStyle = color + "1F"; x.fillRect(M, y, W - 2 * M, hh); } x.fillStyle = best ? color : cc; x.fillRect(M, y, best ? 8 : 5, hh); };
   let left = h - (bottom - top);
@@ -578,7 +609,7 @@ function drawPick(pg: Pager, p: TopPick, ev: EventPicks, color: string, o: { tit
   if (!best) { pg.need(20); x.fillStyle = TRACK; x.fillRect(tx, pg.y, tw, 10); x.fillStyle = color; x.fillRect(tx, pg.y, tw * p.p, 10); pg.y += 20; }
   // Confidence and risk pills: tinted fill with a coloured edge, INK text.
   pg.need(36); let px = tx;
-  for (const [txt, col] of [[confText(tr, p.confidence), cc], [riskWord(tr, p.risk), RC[p.risk]]] as const) {
+  for (const [txt, col] of [[confShown(tr, p), confStated(p) ? cc : MUTED], [riskWord(tr, p.risk), RC[p.risk]]] as const) {
     x.font = font(700, 16); const w = x.measureText(txt).width + 28; x.fillStyle = col + "26"; x.fillRect(px, pg.y, w, 28); x.fillStyle = col; x.fillRect(px, pg.y, 5, 28); x.fillStyle = INK; x.fillText(txt, px + 15, pg.y + 19); px += w + 10;
   }
   pg.y += 36;
