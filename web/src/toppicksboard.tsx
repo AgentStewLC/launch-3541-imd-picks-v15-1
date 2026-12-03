@@ -9,7 +9,7 @@ import { timeFmt } from "./games";
 import { colorOf } from "./reportdash";
 import type { SwarmMeta } from "./reportdoc";
 import { BEST_SUPPORTED, FIVE_HEAD, LEGEND, LIMITED_HEAD, LIMITED_NO_PICK, LIMITED_WITH_PICK, altDiff, altRisk, altShortfall, fiveReasons, summaryHead } from "./reasons";
-import { CANON_RULE, RANK_RULE, MARKET_GROUPS, MARKET_GROUP_LABEL, evText, marketGroup, signed, calcText, confNote, confShown, confStated, confText, isDnb, label, oddsText, pctText, pickPct, rankTitle, reasonText, riskText, riskWord, valueText, type Conf, type EventPicks, type PicksSummary, type TopPick } from "./toppicks";
+import { CANON_RULE, RANK_RULE, MARKET_GROUPS, MARKET_GROUP_LABEL, evText, marketGroup, signed, calcText, confNote, confShown, confStated, confText, isDnb, label, oddsText, pctText, pickPct, rankTitle, reasonText, riskShown, riskText, riskWord, valueText, type Conf, type EventPicks, type PicksSummary, type TopPick } from "./toppicks";
 
 const when = (s?: string) => (!s ? "" : Number.isNaN(Date.parse(s)) ? s : timeFmt(s));
 const confCls = (c: Conf) => `conf-${c.toLowerCase()}`;
@@ -30,7 +30,7 @@ function Hero({ x, ev, title }: { x: TopPick; ev: EventPicks; title?: string }) 
       <div className="pk-main">
         <p className="pk-rank"><span className="pk-flag">{title ?? rankTitle(t, 1)}</span></p>
         <p className="pk-label">{label(x)}</p>
-        <div className="pk-badges"><ConfBadge c={x.confidence} x={x} /><span className={`risk risk-${x.risk}`}>{x.riskStated ? `${t("Risk")}: ${x.riskStated}` : riskWord(t, x.risk)}</span><VerdictChip e={ev.e} />{x.tierStated && <span className="tchip">{x.tierStated.replace(/-/g, " ").toUpperCase()}</span>}</div>
+        <div className="pk-badges"><ConfBadge c={x.confidence} x={x} /><span className={`risk risk-${x.risk}`}>{x.riskStated ? `${t("Risk")}: ${x.riskStated}` : riskShown(t, x)}</span><VerdictChip e={ev.e} />{x.tierStated && <span className="tchip">{x.tierStated.replace(/-/g, " ").toUpperCase()}</span>}</div>
         <Compare x={x} />
       </div>
       <dl className="pk-fig">
@@ -217,7 +217,7 @@ const sportOf = (x: EventPicks) => (x.e.sport ?? x.e.league ?? "").toLowerCase()
 const familyKey = (x: EventPicks) => (x.picks[0] && !x.noBet ? marketGroup(x.picks[0]) : "");
 /** V21.1: the events a set of filters shows (by event number), applied before any grouping, keeping the Swarm's order. */
 export function filterEvents(s: PicksSummary, f: { sport: string; conf: string; risk: string; market: string }) {
-  return s.events.filter((x) => (!f.sport || sportOf(x) === f.sport) && (!f.conf || x.picks[0]?.confidence === f.conf) && (!f.risk || x.picks[0]?.risk === f.risk) && (!f.market || familyKey(x) === f.market));
+  return s.events.filter((x) => (!f.sport || sportOf(x) === f.sport) && (!f.conf || (x.picks[0] && (f.conf === "unstated" ? !confStated(x.picks[0]) : confStated(x.picks[0]) && x.picks[0].confidence === f.conf))) && (!f.risk || x.picks[0]?.risk === f.risk) && (!f.market || familyKey(x) === f.market));
 }
 export function PicksBoard({ s, onGo, swarm, onFilter }: { s: PicksSummary; onGo?: (n: number) => void; swarm?: SwarmMeta; onFilter?: (visible: number[] | null) => void }) {
   const t = useT();
@@ -239,7 +239,8 @@ export function PicksBoard({ s, onGo, swarm, onFilter }: { s: PicksSummary; onGo
       <Summary s={s} warning={swarm?.warning} />
       {n > 1 && <div className="bb-filter fbar no-print" role="group" aria-label={t("Filter events")}>
         {sel("sport", t("Sport"), sports.map((v) => [v, v.toUpperCase()]))}
-        {sel("conf", t("Confidence"), (["HIGH", "MODERATE", "LOW"] as const).filter((c) => s.events.some((x) => x.picks[0]?.confidence === c)).map((c) => [c, confText(t, c)]))}
+        {sel("conf", t("Confidence"), [...(["HIGH", "MODERATE", "LOW"] as const).filter((c) => s.events.some((x) => x.picks[0] && confStated(x.picks[0]) && x.picks[0].confidence === c)).map((c) => [c, confText(t, c)] as [string, string]),
+          ...(s.events.some((x) => x.picks[0] && !confStated(x.picks[0])) ? [["unstated", t("Confidence not stated")] as [string, string]] : [])])}
         {sel("risk", t("Risk"), (["low", "moderate", "high"] as const).filter((r) => s.events.some((x) => x.picks[0]?.risk === r)).map((r) => [r, riskWord(t, r)]))}
         {sel("market", t("Market"), fams.map((v) => [v, t(MARKET_GROUP_LABEL[v])]))}
         <p className="fine num fcount" aria-live="polite">{t("{a} of {n} events shown", { a: list.length, n })}</p>

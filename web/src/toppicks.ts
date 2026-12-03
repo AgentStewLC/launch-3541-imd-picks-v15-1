@@ -68,7 +68,10 @@ export type EventPicks = {
 };
 export type PicksSummary = {
   events: EventPicks[]; withPick: number; undelivered: number;
-  conf: Record<Conf, number>; risk: Record<Risk, number>;
+  /** V22.2: only BEST PICK #1s whose confidence the Swarm stated (the same label the cards show). */
+  conf: Record<Conf, number>;
+  /** V22.2: BEST PICK #1s with no stated confidence ("Confidence not stated"), counted apart from the stated totals. */
+  confNotStated: number; risk: Record<Risk, number>;
   averageP: number | null; marketsAnalysed: number; nonWinner: number;
   strongest?: EventPicks; weakest?: EventPicks;
 };
@@ -306,10 +309,12 @@ export function reportPicks(doc: Pick<ReportDoc, "events"> & { cutoff?: string; 
   const ok = ranked.filter((x) => x.status === "ok");
   const none = all.filter((x) => x.status === "undelivered");
   const conf: Record<Conf, number> = { HIGH: 0, MODERATE: 0, LOW: 0 }, risk: Record<Risk, number> = { low: 0, moderate: 0, high: 0 };
-  for (const x of ok) { conf[x.picks[0].confidence]++; risk[x.picks[0].risk]++; }
+  // V22.2: a derived rating is never counted as a stated one: the summary reads the same label as the cards.
+  let confNotStated = 0;
+  for (const x of ok) { const b = x.picks[0]; if (confStated(b)) conf[b.confidence]++; else confNotStated++; risk[b.risk]++; }
   const ps = ok.filter((x) => !x.picks[0].noP).map((x) => x.picks[0].p);
   return {
-    events: [...ranked, ...none], withPick: ok.length, undelivered: none.length, conf, risk,
+    events: [...ranked, ...none], withPick: ok.length, undelivered: none.length, conf, confNotStated, risk,
     averageP: ps.length ? ps.reduce((a, b) => a + b, 0) / ps.length : null,
     marketsAnalysed: all.reduce((s, x) => s + x.markets, 0), nonWinner: ok.filter((x) => !x.picks[0].winnerMarket).length,
     strongest: ok[0], weakest: ok.length > 1 ? ok[ok.length - 1] : undefined,
@@ -362,6 +367,11 @@ export const confShown = (t: Tr, x: Pick<TopPick, "confidence" | "confidenceDeri
 export const confStated = (x: Pick<TopPick, "confidenceDerived" | "noP">) => !(x.confidenceDerived && !x.noP);
 export const confText = (t: Tr, c: Conf) => (c === "HIGH" ? t("HIGH confidence") : c === "MODERATE" ? t("MODERATE confidence") : t("LOW confidence"));
 export const riskWord = (t: Tr, r: Risk) => (r === "low" ? t("Low risk") : r === "moderate" ? t("Moderate risk") : t("High risk"));
+/**
+ * V22.2: the risk text a pick shows. The Swarm's own stated rating ("MODERATE–HIGH") is printed as written; the site's
+ * coarser risk class is only its fallback, so the web report and both PDFs carry the same risk wording.
+ */
+export const riskShown = (t: Tr, x: Pick<TopPick, "risk" | "riskWhy" | "riskStated">) => (x.riskStated ? x.riskStated : riskText(t, x));
 /** V19.2: an observation time as written in both formats ("2027-02-25 10:00 UTC"). */
 export const utcText = (s: string) => (!isStamp(s) ? s : `${new Date(s).toISOString().slice(0, 16).replace("T", " ")} UTC`);
 export const oddsText = (t: Tr, x: TopPick) => (x.odds ? `${decText(x.odds.decimal)} (${american(x.odds.decimal)}) · ${x.odds.book}`
@@ -393,7 +403,7 @@ const RISK_WHY: Record<string, string> = {
   "moderate probability range": "moderate probability range", "low confidence": "low confidence", "confidence not stated": "confidence not stated",
   "weak evidence": "weak evidence", "single-player market": "single-player market", "the Swarm's caution on this event": "the Swarm's caution on this event", "probability not stated": "probability not stated",
 };
-export const riskText = (t: Tr, x: TopPick) => `${riskWord(t, x.risk)}${x.riskWhy.length ? ` (${x.riskWhy.map((w) => t(RISK_WHY[w] ?? w)).join(", ")})` : ""}`;
+export const riskText = (t: Tr, x: Pick<TopPick, "risk" | "riskWhy">) => `${riskWord(t, x.risk)}${x.riskWhy.length ? ` (${x.riskWhy.map((w) => t(RISK_WHY[w] ?? w)).join(", ")})` : ""}`;
 /** V19.1: the Swarm's own reasons for this exact pick, or a plain statement that the report gives none. */
 export const reasonText = (t: Tr, x: TopPick): string[] => (x.why.length ? x.why : [t("The report gives no reason for this pick")]);
 /** V19.1: the site's ranking calculation and cautions for the pick (never presented as the Swarm's reasons). */

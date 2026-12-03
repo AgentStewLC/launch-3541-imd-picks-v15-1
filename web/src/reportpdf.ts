@@ -426,6 +426,11 @@ export async function downloadReportPdf(doc: ReportDoc, o: { fileName: string; r
     const s = `${pk.conf[c]} ${confText(tr, c)}`; x.font = font(700, 20); const w = x.measureText(s).width + 40;
     x.fillStyle = CC[c] + "33"; x.fillRect(cx, pg.y, w, 42); x.fillStyle = CC[c]; x.fillRect(cx, pg.y, 6, 42); x.fillStyle = INK; x.fillText(s, cx + 20, pg.y + 28); cx += w + 14;
   }
+  // V22.2: a pick whose confidence the Swarm did not state is counted apart, never as a LOW rating.
+  if (pk.confNotStated) {
+    const s = `${pk.confNotStated} ${tr("Confidence not stated")}`; x.font = font(700, 20); const w = x.measureText(s).width + 40;
+    x.fillStyle = MUTED + "22"; x.fillRect(cx, pg.y, w, 42); x.fillStyle = MUTED; x.fillRect(cx, pg.y, 6, 42); x.fillStyle = INK; x.fillText(s, cx + 20, pg.y + 28);
+  }
   pg.y += 62;
   pg.text(o.verify, { size: 17, color: MUTED, gap: 18 });
   // V16.1.2: the page's source-language notice travels with the export.
@@ -562,7 +567,8 @@ function pickLayout(pg: Pager, p: TopPick, ev: EventPicks, o: PickOpts = {}) {
   const tall = (s: string, size: number, weight: number, w: number, gap: number) => { x.font = font(weight, size); return wrap(x, s, w).length * lh(size) + gap; };
   const reasons = reasonText(tr, p), calc = calcText(tr, p, ev);
   const fig = `${tr("Winning probability")}: ${pickPct(tr, p)}${p.range ? ` (${pctText(p.range[0])}–${pctText(p.range[1])})` : ""} · ${tr("Odds")}: ${oddsText(tr, p)} · ${valueText(tr, p)}`;
-  const riskLine = `${tr("Risk")}: ${riskText(tr, p)} · ${confNote(tr, p)}`;
+  // V22.2: the risk line prints the Swarm's own rating when it stated one; its reasons stay with the site's class.
+  const riskLine = p.riskStated ? `${tr("Risk")}: ${p.riskStated} · ${confNote(tr, p)}` : `${tr("Risk")}: ${riskText(tr, p)} · ${confNote(tr, p)}`;
   const srcUrl = (p.odds ?? p.historical ?? p.untimed)?.url;
   const src = srcUrl ? `${tr("Odds source")}: ${srcUrl}` : undefined;
   const labelW = tw - (best ? 0 : 120);
@@ -609,7 +615,7 @@ function drawPick(pg: Pager, p: TopPick, ev: EventPicks, color: string, o: PickO
   if (!best) { pg.need(20); x.fillStyle = TRACK; x.fillRect(tx, pg.y, tw, 10); x.fillStyle = color; x.fillRect(tx, pg.y, tw * p.p, 10); pg.y += 20; }
   // Confidence and risk pills: tinted fill with a coloured edge, INK text.
   pg.need(36); let px = tx;
-  for (const [txt, col] of [[confShown(tr, p), confStated(p) ? cc : MUTED], [riskWord(tr, p.risk), RC[p.risk]]] as const) {
+  for (const [txt, col] of [[confShown(tr, p), confStated(p) ? cc : MUTED], [best && p.riskStated ? p.riskStated : riskWord(tr, p.risk), RC[p.risk]]] as const) {
     x.font = font(700, 16); const w = x.measureText(txt).width + 28; x.fillStyle = col + "26"; x.fillRect(px, pg.y, w, 28); x.fillStyle = col; x.fillRect(px, pg.y, 5, 28); x.fillStyle = INK; x.fillText(txt, px + 15, pg.y + 19); px += w + 10;
   }
   pg.y += 36;

@@ -9,7 +9,7 @@ import { leagueByName, pct, timeFmt } from "./games";
 import { Markdown } from "./markdown";
 import { combine, condText, freshness, jointBounds, winningCondition } from "./conditions";
 import { SPORTS20 } from "./sports";
-import { reportPicks, pickPct, primaryQuote, utcText, HISTORICAL_NOTE, type EventPicks } from "./toppicks";
+import { reportPicks, pickPct, primaryQuote, utcText, HISTORICAL_NOTE, confShown, confStated, type EventPicks } from "./toppicks";
 import { CardPicks, PicksBoard } from "./toppicksboard";
 import { verdictOf } from "./verdict";
 import { canSharePdf, isIOS, savePdf, sharePdf, type PdfFile } from "./reportpdf";
@@ -377,7 +377,7 @@ export function ReportDashboard({ doc, sent = [], reportLang = "en", title, repo
         if (!shown(e)) return null;
         const c = colorOf(e.league ?? sentOf(e, i)?.league);
         return <li key={e.n}><button className={`mchip${active === e.n ? " on" : ""}`} style={{ "--c": c } as CSSProperties} aria-current={active === e.n ? "true" : undefined} onClick={() => go(e.n)}>
-          <span className="mchip-n num">{e.n}</span><span className="mchip-l">{e.sides.length === 2 ? `${e.sides[0].split(" ").slice(-1)[0]} · ${e.sides[1].split(" ").slice(-1)[0]}` : e.label}</span>{best(e) && <span className="num fine">{pickPct(t, best(e)!)}</span>}{best(e) && <span className={`vdot conf-${best(e)!.confidence.toLowerCase()}`} aria-label={t(best(e)!.confidence === "HIGH" ? "HIGH confidence" : best(e)!.confidence === "MODERATE" ? "MODERATE confidence" : "LOW confidence")} />}
+          <span className="mchip-n num">{e.n}</span><span className="mchip-l">{e.sides.length === 2 ? `${e.sides[0].split(" ").slice(-1)[0]} · ${e.sides[1].split(" ").slice(-1)[0]}` : e.label}</span>{best(e) && <span className="num fine">{pickPct(t, best(e)!)}</span>}{best(e) && <span className={`vdot ${confStated(best(e)!) ? `conf-${best(e)!.confidence.toLowerCase()}` : "conf-none"}`} aria-label={confShown(t, best(e)!)} />}
         </button></li>;
       })}</ol></nav>}
       {/* V16.1: one compact summary row so the first match's primary forecast stays on the first phone screen; the
