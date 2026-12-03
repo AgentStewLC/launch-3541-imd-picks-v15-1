@@ -77,6 +77,8 @@ export type ReportDoc = { title?: string; prepared?: string; intro: string; tail
   /** V16.1: report-wide sources (a "## Sources" list), shown on every card as report-wide. */ sources?: Link[];
   /** V16.1: what the report says about the combined probability, quoted. */ combined?: string;
   /** V16.1: problems found while reading (malformed or partial report). Nothing is filled in for them. */ problems?: string[];
+  /** V23: optional fields a valid prediction lacks (or Swarm-side arithmetic the site recalculates). The prediction is
+   * still shown; each note stays visible to the reader, separately from blocking problems. */ warnings?: string[];
   /** V18.1: the confirmed delivery time (quotes after it are not current) and purchased vs delivered event counts. */ cutoff?: string; purchased?: number; delivered?: number;
   /** V21: the delivered report-wide Swarm fields (event ranking, warning, parlay disclosure, methodology). */ swarm?: SwarmMeta };
 /** An event the customer sent (from the on-chain brief), used to recognise unnumbered and localized matchup headings. */
@@ -713,8 +715,22 @@ const host = (u: string) => { try { return new URL(u).hostname.replace(/^www\./,
  * Swarm's designated outcome: the best-value outcome of a "pick" market, then of a "lean" market, otherwise the most
  * likely outcome of the winner market. Its interval, confidence, price and verdict are the market's own.
  */
-/** Why each schema-3 report was not projected: its validation errors, or an event that was not purchased. */
-export function v3Checks(b: Bundle, opts: { deliveredAtMs?: number; known?: Known[] } = {}) {
+/**
+ * V23 root cause of "The report could not be read completely: 18": every validation message rejected the whole event,
+ * so a paid report whose events lacked an OPTIONAL field (opposing arguments, risks list, interval, settlement wording,
+ * agent record, source time, a Swarm-side EV/break-even rounding) lost its valid prediction and added one problem per
+ * event, plus one "no Markdown section matches" line per event for a translated report.md. These messages are now
+ * warnings: the prediction is kept, the site's own recalculation is shown, and each note stays visible.
+ */
+export const SOFT_ERROR = /opposing arguments are required|risks must be listed|settlement rule missing|modelVersion is required|agent participation must be recorded|sources are required|every source needs an http|fetchedAt must be a valid time|interval not stated|interval must contain p|break-even wrong|EV wrong|mostLikely must be the highest|confidence must be low, medium or high|price url must be http|price needs a named bookmaker|price needs a valid observation time|price must be a finite decimal above 1|no-vig must come from|^coverage|^attempts|^factors|pre-event timing needs deliveredAt|no pick on weak evidence/;
+const msgKind = (x: string) => x.replace(/^(?:[\w.-]+:)*espn:[\w-]+:\s*/i, "").replace(/^[^\s:]+\/[^\s:]+:\s*|^[\w-]+:\s*(?=[a-z])/i, "").trim();
+export const softErrors = (errs: string[]) => errs.map(msgKind).filter((x) => SOFT_ERROR.test(x));
+/** V23: optional-field notes grouped by kind with a count ("interval not stated ×6"), so one event gives one readable line. */
+export const softSummary = (soft: string[]) => { const c = new Map<string, number>(); for (const k of soft.map((x) => x.replace(/^[\w-]+(?:\/[\w.-]+)?:\s*/, ""))) c.set(k, (c.get(k) ?? 0) + 1); return [...c].map(([k, n]) => (n > 1 ? `${k} ×${n}` : k)); };
+/** Why each schema-3 report was not projected: its blocking validation errors, or an event that was not purchased. */
+export function v3Checks(b: Bundle, opts: { deliveredAtMs?: number; known?: Known[] } = {}) { return v3AllChecks(b, opts).map((xs) => xs.filter((x) => !SOFT_ERROR.test(msgKind(x)))); }
+/** Every validation message per report, blocking and optional. */
+export function v3AllChecks(b: Bundle, opts: { deliveredAtMs?: number; known?: Known[] } = {}) {
   const want = (opts.known ?? []).map((k) => k.espnId).filter(Boolean) as string[];
   const seen = new Set<string>();
   return b.reports.map((r) => {
@@ -742,9 +758,15 @@ export function v3Checks(b: Bundle, opts: { deliveredAtMs?: number; known?: Know
  * The primary forecast is the best-value outcome of a "pick" market, then of a "lean" market, otherwise the most likely
  * outcome of the winner market.
  */
-function fromV3(b: Bundle, mdDoc: ReportDoc, opts: { deliveredAtMs?: number; known?: Known[] } = {}): { events: DocEvent[]; problems: string[] } {
-  const problems: string[] = [];
-  const checks = v3Checks(b, opts);
+function fromV3(b: Bundle, mdDoc: ReportDoc, opts: { deliveredAtMs?: number; known?: Known[] } = {}): { events: DocEvent[]; problems: string[]; warnings: string[] } {
+  const problems: string[] = [], warnings: string[] = [];
+  const all = v3AllChecks(b, opts), checks = all.map((xs) => xs.filter((x) => !SOFT_ERROR.test(msgKind(x))));
+  let unjoined = 0;
+  // V23: projection reads a normalized copy (absent optional lists become empty lists), after validation has recorded
+  // what was missing; nothing is invented, an empty list renders as "not stated".
+  const arr = (x: unknown) => (Array.isArray(x) ? x : []);
+  b = { ...b, reports: b.reports.map((r) => (!r || typeof r !== "object" ? r : { ...r, sources: arr(r.sources), agents: arr(r.agents),
+    markets: arr(r.markets).map((m) => (!m || typeof m !== "object" ? m : { ...m, supporting: arr(m.supporting), opposing: arr(m.opposing), risks: arr(m.risks), outcomes: arr(m.outcomes) })) })) as Bundle["reports"] };
   const noIds = mdDoc.events.every((e) => !e.eventId && !e.espnId);
   const used = new Set<DocEvent>();
   const joinOf = (r: Report) => {
@@ -762,6 +784,8 @@ function fromV3(b: Bundle, mdDoc: ReportDoc, opts: { deliveredAtMs?: number; kno
     const base = md ?? blank(i + 1, label);
     const errs = checks[i];
     if (errs[0] === "duplicate") { problems.push(`${label}: the structured report lists event ${String(r?.event?.id)} more than once; only the first is shown.`); return null; }
+    const soft = softSummary(softErrors(all[i]));
+    if (!errs.length && soft.length) warnings.push(`Event ${i + 1} (${label}): optional data missing or recalculated: ${soft.slice(0, 6).join("; ")}${soft.length > 6 ? "; …" : ""}. The prediction is shown; missing parts read "not stated" and values are recalculated from the delivered odds.`);
     if (errs.length) {
       problems.push(`Event ${i + 1} (${label}): the structured report failed validation (${errs.slice(0, 3).join("; ")}${errs.length > 3 ? "; …" : ""}). Its numbers are not shown; the original research stays available.`);
       return { ...base, n: i + 1, label: base.label || label, eventId: base.eventId, primary: md ? base.primary : undefined, prices: md ? base.prices : [] };
@@ -859,7 +883,7 @@ function fromV3(b: Bundle, mdDoc: ReportDoc, opts: { deliveredAtMs?: number; kno
     // Markdown prose that names a different primary selection is not merged silently: the verified JSON is shown and the conflict noted.
     if (md?.primary && primary && sameName(md.primary.selection, primary.selection) && !samePick(md.primary, primary)) problems.push(`Event ${i + 1} (${label}): the Markdown states “${md.primary.selection}” for a different market, line or period than the verified structured report; the structured value is shown without the Markdown explanation. Check the original research.`);
     if (md?.primary && primary && !sameName(md.primary.selection, primary.selection)) problems.push(`Event ${i + 1} (${label}): the Markdown states “${md.primary.selection}” as the primary forecast but the verified structured report states “${primary.selection}”. The structured value is shown; check the original research.`);
-    if (!md && mdDoc.events.length) problems.push(`Event ${i + 1} (${label}): no Markdown section matches event ${r.event.id}, so only the structured fields are shown.`);
+    if (!md && mdDoc.events.length) unjoined++;
     const why = (declared && o) || insufficient || r.markets.length === 1 ? decl?.why : undefined;
     // V16.4 revision: when the verified Markdown section states the same primary pick, its (localized) reasoning and
     // risk text are used; the numbers, pick and odds stay the validated JSON's. A field that has to come from report.json
@@ -902,7 +926,8 @@ function fromV3(b: Bundle, mdDoc: ReportDoc, opts: { deliveredAtMs?: number; kno
     problems.push(`${e.label}: covered in the Markdown only, not in the verified structured report.`);
     events.push({ ...e, n: events.length + 1 });
   }
-  return { events, problems };
+  if (unjoined) warnings.push(`${unjoined} event${unjoined === 1 ? " has" : "s have"} no Markdown section with a matching event id or name, so ${unjoined === 1 ? "its" : "their"} structured fields are shown; the full Markdown stays in the original research.`);
+  return { events, problems, warnings };
 }
 
 /**
@@ -963,7 +988,8 @@ function buildDoc0(md: string | undefined, games: ReportGame[] = [], opts: { v3?
     const b = opts.v3, sm = b.summary && typeof b.summary === "object" ? b.summary : undefined;
     const swarm: SwarmMeta = { rankedEventIds: Array.isArray(sm?.rankedEventIds) ? sm!.rankedEventIds!.filter((x): x is string => typeof x === "string") : undefined, warning: str(sm?.warning),
       parlay: b.parlay && typeof b.parlay === "object" ? b.parlay : undefined, methodology: b.methodology && typeof b.methodology === "object" ? b.methodology : undefined, delivery: str(b.delivery), researchCutoff: str(b.researchCutoff) };
-    return { ...doc, events: v.events, structured: true, problems: problems.length ? problems : undefined, swarm };
+    const warnings = [...(doc.warnings ?? []), ...v.warnings];
+    return { ...doc, events: v.events, structured: true, problems: problems.length ? problems : undefined, warnings: warnings.length ? warnings : undefined, swarm };
   }
   if (!games.length) return doc;
   const extra: string[] = [];

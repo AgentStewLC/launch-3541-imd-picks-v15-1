@@ -185,7 +185,9 @@ export function validate(r: Report): string[] {
     const nv = noVig(m.outcomes.map((o) => o.price));
     m.outcomes.forEach((o, i) => {
       if (!(o.p >= 0 && o.p <= 1)) e.push(`${m.id}/${o.id}: p out of range`);
-      if (!(o.interval[0] <= o.p && o.p <= o.interval[1] && o.interval[0] >= 0 && o.interval[1] <= 1)) e.push(`${m.id}/${o.id}: interval must contain p`);
+      // V23: a missing interval is an optional field (reported, never fatal); a stated one must contain p.
+      if (!Array.isArray(o.interval) || o.interval.length !== 2) e.push(`${m.id}/${o.id}: interval not stated`);
+      else if (!(o.interval[0] <= o.p && o.p <= o.interval[1] && o.interval[0] >= 0 && o.interval[1] <= 1)) e.push(`${m.id}/${o.id}: interval must contain p`);
       for (const q of [o.price, ...(o.prices ?? [])].filter(Boolean) as Price[]) {
         if (!(typeof q.decimal === "number" && Number.isFinite(q.decimal) && q.decimal > 1)) e.push(`${m.id}/${o.id}: price must be a finite decimal above 1`);
         if (!q.book?.trim()) e.push(`${m.id}/${o.id}: price needs a named bookmaker`);
