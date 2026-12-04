@@ -9,7 +9,7 @@ import { timeFmt } from "./games";
 import { colorOf } from "./reportdash";
 import type { SwarmMeta } from "./reportdoc";
 import { BEST_SUPPORTED, FIVE_HEAD, LEGEND, LIMITED_HEAD, LIMITED_NO_PICK, LIMITED_WITH_PICK, altDiff, altRisk, altShortfall, fiveReasons, summaryHead } from "./reasons";
-import { CANON_RULE, RANK_RULE, MARKET_GROUPS, MARKET_GROUP_LABEL, evText, marketGroup, signed, calcText, confNote, confShown, confStated, confText, isDnb, label, oddsText, pctText, pickPct, rankTitle, reasonText, riskShown, riskText, riskWord, valueText, type Conf, type EventPicks, type PicksSummary, type TopPick } from "./toppicks";
+import { CANON_RULE, RANK_RULE, MARKET_GROUPS, MARKET_GROUP_LABEL, evText, forecastOnly, settlementText, marketGroup, signed, calcText, confNote, confShown, confStated, confText, isDnb, label, oddsText, pctText, pickPct, rankTitle, reasonText, riskShown, riskText, riskWord, valueText, type Conf, type EventPicks, type PicksSummary, type TopPick } from "./toppicks";
 
 const when = (s?: string) => (!s ? "" : Number.isNaN(Date.parse(s)) ? s : timeFmt(s));
 const confCls = (c: Conf) => `conf-${c.toLowerCase()}`;
@@ -28,8 +28,10 @@ function Hero({ x, ev, title }: { x: TopPick; ev: EventPicks; title?: string }) 
       {x.noP ? <div className="pk-ring num" style={{ "--p": 0 } as CSSProperties} role="img" aria-label={t("Probability not stated")}><span aria-hidden="true">–</span></div>
         : <div className="pk-ring num" style={{ "--p": x.p } as CSSProperties} role="img" aria-label={t("Estimated winning probability {p}", { p: pctText(x.p) })}><span>{pctText(x.p)}</span></div>}
       <div className="pk-main">
-        <p className="pk-rank"><span className="pk-flag">{title ?? rankTitle(t, 1)}</span></p>
+        <p className="pk-rank"><span className={forecastOnly(ev, x) ? "vchip vchip-no" : "pk-flag"}>{forecastOnly(ev, x) ? t("NO BET") : title ?? rankTitle(t, 1)}</span></p>
         <p className="pk-label">{label(x)}</p>
+        {forecastOnly(ev, x) && <p className="fine">{t("Primary Swarm prediction")}</p>}
+        {settlementText(x) && <p className="fine">{settlementText(x)}</p>}
         <div className="pk-badges"><ConfBadge c={x.confidence} x={x} /><span className={`risk risk-${x.risk}`}>{x.riskStated ? `${t("Risk")}: ${x.riskStated}` : riskShown(t, x)}</span><VerdictChip e={ev.e} />{x.tierStated && <span className="tchip">{x.tierStated.replace(/-/g, " ").toUpperCase()}</span>}</div>
         <Compare x={x} />
       </div>
@@ -58,7 +60,7 @@ function Alt({ x, ev, color, best }: { x: TopPick; ev: EventPicks; color: string
     <li className="pk-alt">
       <div className="pk-alt-head">
         <span className="pk-alt-n num" aria-hidden="true">{x.rank}</span>
-        <div className="pk-alt-t"><p className="fine">{rankTitle(t, x.rank)}</p><p className="strong">{label(x)}</p></div>
+        <div className="pk-alt-t"><p className="fine">{rankTitle(t, x.rank)}{forecastOnly(ev, x) && <> · {t("NO BET")}</>}</p><p className="strong">{label(x)}</p></div>
         <span className="pk-alt-p num">{pctText(x.p)}</span>
       </div>
       <div className="pbar" role="img" aria-label={t("Estimated winning probability {p}", { p: pctText(x.p) })} style={{ "--c": color, "--p": x.p } as CSSProperties}><span className="pbar-fill" /></div>
@@ -104,12 +106,13 @@ export function EventPicksCard({ x, onGo, heading = true }: { x: EventPicks; onG
 /** V22: the five numbered reasons (same helper as the PDF), adapted to the sport; empty sections say so. */
 export function FiveReasons({ x }: { x: EventPicks }) {
   const t = useT();
-  const rs = fiveReasons(t, x);
+  const rs = fiveReasons(t, x).filter((reason) => reason.stated);
+  if (!rs.length) return null;
   return (
     <section className="pk-five" aria-label={`${t(FIVE_HEAD)} · ${x.e.label}`}>
       <h4 className="pk-five-h">{t(FIVE_HEAD)}</h4>
-      <ol className="pk-five-list">{rs.map((r) => <li key={r.key} className={r.stated ? undefined : "is-empty"}>
-        <span className="pk-five-n num" aria-hidden="true">{r.n}</span>
+      <ol className="pk-five-list">{rs.map((r, index) => <li key={r.key} className={r.stated ? undefined : "is-empty"}>
+        <span className="pk-five-n num" aria-hidden="true">{index + 1}</span>
         <div className="pk-five-b"><p className="strong">{r.title}</p>{r.lines.map((l, i) => <p key={i} className={r.stated ? undefined : "muted"}>{l}</p>)}</div>
       </li>)}</ol>
     </section>

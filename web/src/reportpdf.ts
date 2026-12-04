@@ -10,7 +10,7 @@ import { alternatives, american, customerNote, decText, marketLabel, methodText,
 import { combine, condText, jointBounds, winningCondition } from "./conditions";
 import { colorOf, eventMeta, evText, lineCell, marketText, specRest, sportOf } from "./reportdash";
 import { V38_KEYS } from "./i18n-ui/v38";
-import { CANON_RULE, evText as pickEv, RANK_RULE, HISTORICAL_NOTE, primaryQuote, utcText, isStamp, calcText, confNote, confShown, confStated, confText, label as pickText, oddsText, pctText, pickPct, rankTitle, reasonText, reportPicks, riskText, riskWord, valueText, type Conf, type EventPicks, type PicksSummary, type TopPick } from "./toppicks";
+import { CANON_RULE, evText as pickEv, RANK_RULE, HISTORICAL_NOTE, primaryQuote, utcText, isStamp, calcText, confNote, confShown, confStated, confText, label as pickText, oddsText, pctText, pickPct, rankTitle, forecastOnly, settlementText, reasonText, reportPicks, riskText, riskWord, valueText, type Conf, type EventPicks, type PicksSummary, type TopPick } from "./toppicks";
 import type { Risk } from "./bestbet";
 import { V32_KEYS } from "./i18n-ui/v32";
 import { V33_KEYS } from "./i18n-ui/v33";
@@ -563,7 +563,7 @@ function probabilityChart(pg: Pager, s: PicksSummary) {
 type PickOpts = { title?: string; lead?: boolean; vs?: TopPick };
 /** V22.1: a pick card's measured layout; the event banner uses its height to keep the banner with its leading pick. */
 function pickLayout(pg: Pager, p: TopPick, ev: EventPicks, o: PickOpts = {}) {
-  const x = pg.x, best = o.lead ?? p.rank === 1, title = o.title ?? rankTitle(tr, p.rank), cc = CC[p.confidence], bottom = H - FOOT - 10;
+  const x = pg.x, best = o.lead ?? p.rank === 1, title = forecastOnly(ev, p) ? (best ? tr("NO BET") : `${rankTitle(tr, p.rank)} · ${tr("NO BET")}`) : o.title ?? rankTitle(tr, p.rank), cc = CC[p.confidence], bottom = H - FOOT - 10;
   const pad = 18, ring = best ? 62 : 0, tx = M + pad + (best ? ring * 2 + 24 : 0), tw = W - M - pad - tx;
   const lh = (size: number) => Math.round(size * 1.45);
   const tall = (s: string, size: number, weight: number, w: number, gap: number) => { x.font = font(weight, size); return wrap(x, s, w).length * lh(size) + gap; };
@@ -573,23 +573,23 @@ function pickLayout(pg: Pager, p: TopPick, ev: EventPicks, o: PickOpts = {}) {
   const riskLine = p.riskStated ? `${tr("Risk")}: ${p.riskStated} · ${confNote(tr, p)}` : `${tr("Risk")}: ${riskText(tr, p)} · ${confNote(tr, p)}`;
   const srcUrl = (p.odds ?? p.historical ?? p.untimed)?.url;
   const src = srcUrl ? `${tr("Odds source")}: ${srcUrl}` : undefined;
-  const labelW = tw - (best ? 0 : 120);
+  const labelW = tw - (best ? 0 : 120), settlement = settlementText(p);
   // V22: an alternative states why it is worth considering, how it differs from the best pick and its main risk.
   const whyH = tr(best ? "Why the Swarm selected this pick" : "Why it is worth considering");
   const diff = !best && o.vs ? altDiff(tr, p, o.vs) : [], diffH = tr("How it differs from the best pick");
   const riskAlt = best ? undefined : `${tr("Main risk")}: ${altRisk(tr, p)}`;
-  const h0 = pad + 24 + tall(pickText(p), best ? 28 : 22, 700, labelW, 6) + (best ? 0 : 20) + 36 + tall(fig, 18, 600, tw, 2) + tall(riskLine, 16, 400, tw, 6)
+  const h0 = pad + 24 + tall(pickText(p), best ? 28 : 22, 700, labelW, 6) + (settlement ? tall(settlement, 15, 400, labelW, 6) : 0) + (best ? 0 : 20) + 36 + tall(fig, 18, 600, tw, 2) + tall(riskLine, 16, 400, tw, 6)
     + tall(whyH, 17, 700, tw, 2) + reasons.reduce((n, w) => n + tall(w, 17, 400, tw - 18, 2), 0)
     + (diff.length ? tall(diffH, 17, 700, tw, 2) + diff.reduce((n, w) => n + tall(w, 17, 400, tw - 18, 2), 0) : 0) + (riskAlt ? tall(riskAlt, 17, 600, tw, 4) : 0)
     + tall(tr("Ranking calculation"), 17, 700, tw, 2) + calc.reduce((n, w) => n + tall(w, 17, 400, tw - 18, 2), 0)
     + (src ? tall(src, 15, 400, tw, 2) : 0) + pad;
   const h = best ? Math.max(h0, pad + ring * 2 + 12 + pad) : h0;
-  return { x, best, title, cc, bottom, pad, ring, tx, tw, lh, reasons, calc, fig, riskLine, srcUrl, src, labelW, whyH, diff, diffH, riskAlt, h };
+  return { x, best, title, cc, bottom, pad, ring, tx, tw, lh, reasons, calc, fig, riskLine, srcUrl, src, labelW, settlement, whyH, diff, diffH, riskAlt, h };
 }
 /** V22.1: the least of a page-spanning pick kept on the banner's page: its title, selection, badges and figures. */
 const LEAD_MIN = 360;
 function drawPick(pg: Pager, p: TopPick, ev: EventPicks, color: string, o: PickOpts = {}) {
-  const { x, best, title, cc, bottom, pad, ring, tx, tw, lh, reasons, calc, fig, riskLine, srcUrl, src, labelW, whyH, diff, diffH, riskAlt, h } = pickLayout(pg, p, ev, o);
+  const { x, best, title, cc, bottom, pad, ring, tx, tw, lh, reasons, calc, fig, riskLine, srcUrl, src, labelW, settlement, whyH, diff, diffH, riskAlt, h } = pickLayout(pg, p, ev, o);
   const usable = bottom - (56 + 36);
   if (pg.y + (h > usable ? Math.min(LEAD_MIN, h) : h) > bottom) pg.next();
   const top = pg.y, page0 = pg.page;
@@ -609,11 +609,12 @@ function drawPick(pg: Pager, p: TopPick, ev: EventPicks, color: string, o: PickO
     x.fillStyle = INK; x.font = font(700, 24); x.textAlign = "center"; x.fillText(p.noP ? "–" : pctText(p.p), cxr, cyr + 9); x.textAlign = "left";
   }
   pg.y = top + pad;
-  if (best) { x.font = font(700, 17); const fw = x.measureText(title).width + 24; x.fillStyle = MINT; x.fillRect(tx, pg.y - 4, fw, 28); x.fillStyle = NAVY; x.fillText(title, tx + 12, pg.y + 16); }
+  if (best) { x.font = font(700, 17); const fw = x.measureText(title).width + 24; x.fillStyle = forecastOnly(ev, p) ? AMBER : MINT; x.fillRect(tx, pg.y - 4, fw, 28); x.fillStyle = NAVY; x.fillText(title, tx + 12, pg.y + 16); }
   else { x.font = font(700, 17); x.fillStyle = INK; x.fillText(title, tx, pg.y + 16); }
   if (!best) { x.font = font(700, 22); x.fillStyle = INK; x.textAlign = "right"; x.fillText(pctText(p.p), W - M - pad, pg.y + 20); x.textAlign = "left"; }
   pg.y += 24;
   pg.text(pickText(p), { size: best ? 28 : 22, weight: 700, x: tx, w: labelW, gap: 6 });
+  if (settlement) pg.text(settlement, { size: 15, color: MUTED, x: tx, w: labelW, gap: 6 });
   if (!best) { pg.need(20); x.fillStyle = TRACK; x.fillRect(tx, pg.y, tw, 10); x.fillStyle = color; x.fillRect(tx, pg.y, tw * p.p, 10); pg.y += 20; }
   // Confidence and risk pills: tinted fill with a coloured edge, INK text.
   pg.need(36); let px = tx;
@@ -680,12 +681,13 @@ function drawPicks(pg: Pager, ev: EventPicks, color: string) {
 }
 /** V22: the five numbered reasons, the same helper and order as the web report. */
 function drawReasons(pg: Pager, ev: EventPicks, color: string) {
-  const x = pg.x, rs = fiveReasons(tr, ev);
+  const x = pg.x, rs = fiveReasons(tr, ev).filter((reason) => reason.stated);
+  if (!rs.length) return;
   pg.heading(tr(FIVE_HEAD), color);
-  for (const r of rs) {
+  for (const [index, r] of rs.entries()) {
     pg.need(70);
     const cy = pg.y + 18; x.fillStyle = r.stated ? color : TRACK; x.beginPath(); x.arc(M + 18, cy, 16, 0, 7); x.fill();
-    x.fillStyle = r.stated ? NAVY : INK; x.font = font(700, 17); x.textAlign = "center"; x.fillText(String(r.n), M + 18, cy + 6); x.textAlign = "left";
+    x.fillStyle = r.stated ? NAVY : INK; x.font = font(700, 17); x.textAlign = "center"; x.fillText(String(index + 1), M + 18, cy + 6); x.textAlign = "left";
     pg.text(r.title, { size: 19, weight: 700, x: M + 48, gap: 2 });
     for (const l of r.lines) pg.text(l, { size: 17, x: M + 48, color: r.stated ? INK : MUTED, gap: 2 });
     pg.y += 8;

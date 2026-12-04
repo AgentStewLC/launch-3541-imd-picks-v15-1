@@ -198,7 +198,7 @@ export function altShortfall(t: Tr, ev: EventPicks): string | undefined {
   const alts = ev.picks.length - 1;
   if (!ev.picks.length || alts >= 2) return undefined;
   if (alts === 1) return t("Only one alternative is supported by the evidence for this event; a second is not invented.");
-  return t(ev.picks[0].canonical ? "The Swarm named no supported alternative for this event." : "No other market reached the 40% Swarm probability needed for a supported alternative.");
+  return t("The Swarm named no supported alternative for this event.");
 }
 
 /** Plain-language legend: probability, confidence and odds are three different things. */
@@ -207,7 +207,7 @@ export const BEST_SUPPORTED = "BEST-SUPPORTED OPTION";
 export const LIMITED_HEAD = "Evidence is limited for this event";
 export const LIMITED_WITH_PICK = "The Swarm's verdict is NO BET: its evidence is too thin for a full wager recommendation. This is the best-supported option it analysed. Treat it as high risk.";
 export const LIMITED_NO_PICK = "No selection is invented. The five reasons below show what the Swarm found; wait for confirmed team or fighter news and live prices before considering a bet on this event.";
-export const FIVE_HEAD = "Five reasons behind these picks";
+export const FIVE_HEAD = "Key findings";
 export const BEST_SUPPORTED_SHORT = "Best-supported option";
 /**
  * V22.1: the lead of an event's summary row (web at-a-glance and both PDF cover tables): BEST PICK #1, or for weak
